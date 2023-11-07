@@ -47,5 +47,6 @@ namespace dae
 
 		int m_Width{};
 		int m_Height{};
+		const float m_AspectRatio{ static_cast<float>(m_Width) / m_Height };
 	};
 }

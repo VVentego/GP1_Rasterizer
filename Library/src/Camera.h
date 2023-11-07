@@ -20,7 +20,7 @@ namespace dae
 
 
 		Vector3 origin{};
-		float fovAngle{90.f};
+		float fovAngle{ 90.f };
 		float fov{ tanf((fovAngle * TO_RADIANS) / 2.f) };
 
 		Vector3 forward{Vector3::UnitZ};
@@ -45,8 +45,20 @@ namespace dae
 		{
 			//TODO W1
 			//ONB => invViewMatrix
-			//Inverse(ONB) => ViewMatrix
+			Matrix McROT = Matrix::CreateRotation(totalPitch, totalYaw, 0);
 
+			forward = McROT.TransformVector(Vector3::UnitZ);
+			forward = forward.Normalized();
+
+			Vector3 rightNotNormalized = Vector3::Cross(Vector3::UnitY, forward);
+			right = rightNotNormalized.Normalized();
+
+			Vector3 upNotNormalized = Vector3::Cross(forward, right);
+			up = upNotNormalized.Normalized();
+
+			Matrix invViewMatrix { right, up, forward, origin };
+			//Inverse(ONB) => ViewMatrix
+			viewMatrix = Matrix::Inverse(invViewMatrix);
 			//ViewMatrix => Matrix::CreateLookAtLH(...) [not implemented yet]
 			//DirectX Implementation => https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxmatrixlookatlh
 		}

@@ -82,7 +82,24 @@ void Renderer::Render()
 
 void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_in, std::vector<Vertex>& vertices_out) const
 {
+	Matrix viewMatrix = m_Camera.viewMatrix;
+
+	if(vertices_out.size() < vertices_in.size())
+	vertices_out.resize(vertices_in.size());
+
 	//Todo > W1 Projection Stage
+	for (uint64_t i{}; i < vertices_in.size(); ++i)
+	{
+		vertices_out[i].position = viewMatrix.TransformPoint(vertices_in[i].position);
+
+		vertices_out[i].position.x = vertices_in[i].position.x / vertices_in[i].position.z;
+		vertices_out[i].position.y = vertices_in[i].position.y / vertices_in[i].position.z;
+		vertices_out[i].position.z = vertices_in[i].position.z;
+
+		vertices_out[i].position.x /= m_AspectRatio * m_Camera.fov;
+		vertices_out[i].position.y /= m_Camera.fov;
+	}
+
 }
 
 bool Renderer::SaveBufferToImage() const
