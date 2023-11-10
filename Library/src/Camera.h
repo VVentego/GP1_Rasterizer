@@ -29,6 +29,8 @@ namespace dae
 
 		float totalPitch{};
 		float totalYaw{};
+		const float rotationStepSize{ .05f };
+		const float movementStepSize{ .5f };
 
 		Matrix invViewMatrix{};
 		Matrix viewMatrix{};
@@ -73,11 +75,51 @@ namespace dae
 
 		void Update(Timer* pTimer)
 		{
-			const float deltaTime = pTimer->GetElapsed();
-
 			//Camera Update Logic
 			//...
+			const float deltaTime = pTimer->GetElapsed();
 
+			//Keyboard Input
+			const uint8_t* pKeyboardState = SDL_GetKeyboardState(nullptr);
+
+			if (pKeyboardState[SDL_SCANCODE_A])
+			{
+				origin -= right * (deltaTime + movementStepSize);
+			}
+			if (pKeyboardState[SDL_SCANCODE_D])
+			{
+				origin += right * (deltaTime + movementStepSize);
+			}
+			if (pKeyboardState[SDL_SCANCODE_W])
+			{
+				origin += forward * (deltaTime + movementStepSize);
+			}
+			if (pKeyboardState[SDL_SCANCODE_S])
+			{
+				origin -= forward * (deltaTime + movementStepSize);
+			}
+
+			//Mouse Input
+			int mouseX{}, mouseY{};
+			const uint32_t mouseState = SDL_GetRelativeMouseState(&mouseX, &mouseY);
+			if (mouseState == SDL_BUTTON(1))
+			{
+				if (mouseX > 0) totalYaw += rotationStepSize;
+				if (mouseX < 0)	totalYaw -= rotationStepSize;
+			}
+			if (mouseState == SDL_BUTTON(3))
+			{
+				if (mouseX > 0) totalYaw += rotationStepSize;
+				if (mouseX < 0) totalYaw -= rotationStepSize;
+
+				if (mouseY > 0) totalPitch -= rotationStepSize;
+				if (mouseY < 0) totalPitch += rotationStepSize;
+			}
+			if (mouseState & SDL_BUTTON(SDL_BUTTON_LEFT) && mouseState & SDL_BUTTON(SDL_BUTTON_RIGHT))
+			{
+				if (mouseY > 0) origin += up * (deltaTime + movementStepSize);
+				if (mouseY < 0) origin -= up * (deltaTime + movementStepSize);
+			}
 			//Update Matrices
 			CalculateViewMatrix();
 			CalculateProjectionMatrix(); //Try to optimize this - should only be called once or when fov/aspectRatio changes
