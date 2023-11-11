@@ -42,15 +42,26 @@ void Renderer::Render()
 	//@START
 
 	//define triangle - vertices in NDC space
-	std::vector<Vector3> vertices_dc
+	std::vector<Vertex> vertices_dc
 	{
-		{0.f, .5f, 1.f},
-		{ .5f, -.5f, 1.f },
-		{ -.5f, -.5f, 1.f },
+		{{0.f, .5f, 1.f}},
+		{{ .5f, -.5f, 1.f }},
+		{{ -.5f, -.5f, 1.f }},
 	};
 	
+	std::vector<Vertex> vertices_world
+	{
+		{{0.f, 2.f, 0.f}},
+		{{1.f, .0f, .0f}},
+		{{-1.f, 0.f, .0f}},
+	};
+
+	VertexTransformationFunction(vertices_dc, vertices_world);
+
 	//Lock BackBuffer
 	SDL_LockSurface(m_pBackBuffer);
+
+	ColorRGB finalColor{ 0.f,0.f,0.f };
 
 	//RENDER LOGIC
 	for (int px{}; px < m_Width; ++px)
@@ -61,7 +72,31 @@ void Renderer::Render()
 			gradient += py / static_cast<float>(m_Width);
 			gradient /= 2.0f;
 
-			ColorRGB finalColor{ gradient, gradient, gradient };
+			const Vector3& pixel{ px + .5f, py + .5f, 1.f };
+
+			const Vector3 edgeV0V1 = vertices_world[1].position - vertices_world[0].position;
+			const Vector3 edgeV0V2 = vertices_world[2].position - vertices_world[0].position;
+			Vector3 normal = Vector3::Cross(edgeV0V1, edgeV0V2).Normalized();
+
+				const Vector3& P{ pixel - vertices_world[0].position };
+
+				Vector3 e{ vertices_world[1].position - vertices_world[0].position};
+				Vector3 p2{ P - vertices_world[0].position};
+
+				if (Vector3::Dot(Vector3::Cross(e, p2), normal) < 0) finalColor = { 0,0,0 };
+
+				e = vertices_world[2].position - vertices_world[1].position;
+				p2 = P - vertices_world[1].position;
+
+				if (Vector3::Dot(Vector3::Cross(e, p2), normal) < 0) finalColor = { 0,0,0 };
+
+				e = vertices_world[0].position - vertices_world[2].position;
+				p2 = P - vertices_world[2].position;
+
+				if (Vector3::Dot(Vector3::Cross(e, p2), normal) < 0) finalColor = { 0,0,0 };
+
+				else finalColor = { 1.f, 1.f, 1.f };
+			//ColorRGB finalColor{ gradient, gradient, gradient };
 
 			//Update Color in Buffer
 			finalColor.MaxToOne();
@@ -92,12 +127,17 @@ void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_
 	{
 		vertices_out[i].position = viewMatrix.TransformPoint(vertices_in[i].position);
 
+		//perspective divide
 		vertices_out[i].position.x = vertices_in[i].position.x / vertices_in[i].position.z;
 		vertices_out[i].position.y = vertices_in[i].position.y / vertices_in[i].position.z;
 		vertices_out[i].position.z = vertices_in[i].position.z;
 
+		//aspect ratio
 		vertices_out[i].position.x /= m_AspectRatio * m_Camera.fov;
 		vertices_out[i].position.y /= m_Camera.fov;
+
+		vertices_out[i].position.x = ((vertices_out[i].position.x + 1) / 2) * m_Width;
+		vertices_out[i].position.y = ((1 - vertices_out[i].position.y) / 2) * m_Height;
 	}
 
 }

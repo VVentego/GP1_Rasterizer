@@ -31,9 +31,6 @@ namespace dae
 		float totalYaw{};
 		const float rotationStepSize{ .05f };
 		const float movementStepSize{ .5f };
-		const float foVStepSize{ 2.f };
-		const float foVMax{ 90.f };
-		const float foVMin{ 45.f };
 
 		Matrix invViewMatrix{};
 		Matrix viewMatrix{};
@@ -78,10 +75,9 @@ namespace dae
 
 		void Update(Timer* pTimer)
 		{
-			const float deltaTime = pTimer->GetElapsed();
-
 			//Camera Update Logic
 			//...
+			const float deltaTime = pTimer->GetElapsed();
 
 			//Keyboard Input
 			const uint8_t* pKeyboardState = SDL_GetKeyboardState(nullptr);
@@ -102,55 +98,28 @@ namespace dae
 			{
 				origin -= forward * (deltaTime + movementStepSize);
 			}
-			/*if (pKeyboardState[SDL_SCANCODE_Q])
-			{
-				totalRoll -= rotationStepSize;
-			}
-			if (pKeyboardState[SDL_SCANCODE_E])
-			{
-				totalRoll += rotationStepSize;
-			}*/
 
 			//Mouse Input
 			int mouseX{}, mouseY{};
 			const uint32_t mouseState = SDL_GetRelativeMouseState(&mouseX, &mouseY);
-			if (mouseState == SDL_BUTTON(1) && mouseX > 0)
+			if (mouseState == SDL_BUTTON(1))
 			{
-				totalYaw += rotationStepSize;
+				if (mouseX > 0) totalYaw += rotationStepSize;
+				if (mouseX < 0)	totalYaw -= rotationStepSize;
 			}
-			if (mouseState == SDL_BUTTON(1) && mouseX < 0)
+			if (mouseState == SDL_BUTTON(3))
 			{
-				totalYaw -= rotationStepSize;
-			}
-			if (mouseState == SDL_BUTTON(1) && mouseY > 0)
-			{
-				totalPitch -= rotationStepSize;
-			}
-			if (mouseState == SDL_BUTTON(1) && mouseY < 0)
-			{
-				totalPitch += rotationStepSize;
-			}
-			if (mouseState == SDL_BUTTON(2) && mouseY > 0)
-			{
-				fovAngle += foVStepSize;
-				fov = tanf((fovAngle * static_cast<float>(M_PI) / 180.f) / 2.f);
+				if (mouseX > 0) totalYaw += rotationStepSize;
+				if (mouseX < 0) totalYaw -= rotationStepSize;
 
-				if (fovAngle > foVMax)
-				{
-					fovAngle = foVMax;
-				}
+				if (mouseY > 0) totalPitch -= rotationStepSize;
+				if (mouseY < 0) totalPitch += rotationStepSize;
 			}
-			if (mouseState == SDL_BUTTON(2) && mouseY < 0)
+			if (mouseState & SDL_BUTTON(SDL_BUTTON_LEFT) && mouseState & SDL_BUTTON(SDL_BUTTON_RIGHT))
 			{
-				fovAngle -= foVStepSize;
-				fov = tanf((fovAngle * static_cast<float>(M_PI) / 180.f) / 2.f);
-
-				if (fovAngle < foVMin)
-				{
-					fovAngle = foVMin;
-				}
+				if (mouseY > 0) origin += up * (deltaTime + movementStepSize);
+				if (mouseY < 0) origin -= up * (deltaTime + movementStepSize);
 			}
-			//assert(false && "Not Implemented Yet");
 			//Update Matrices
 			CalculateViewMatrix();
 			CalculateProjectionMatrix(); //Try to optimize this - should only be called once or when fov/aspectRatio changes
