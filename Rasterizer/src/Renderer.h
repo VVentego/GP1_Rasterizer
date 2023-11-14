@@ -49,5 +49,7 @@ namespace dae
 		int m_Width{};
 		int m_Height{};
 		float m_AspectRatio{};
+
+		inline bool BoundingBoxTest(const std::vector<Vector2>& vertices, const Vector2& pixel);
 	};
 }
