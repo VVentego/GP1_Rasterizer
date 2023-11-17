@@ -27,7 +27,7 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	//Initialize Camera
 	m_Camera.Initialize(60.f, { .0f,.0f,-10.f });
 
-	//OptimiseTriangleIndex(m_TriangleIndices);
+	//OptimiseTriangleIndex(meshes_world[i].indices);
 }
 
 Renderer::~Renderer()
@@ -44,7 +44,7 @@ void Renderer::Render()
 {
 	//@START
 
-	//define triangle - vertices in NDC space
+	/*define triangle - vertices in NDC space
 	const std::vector<Vertex> vertices_world
 	{
 		{ { -3.f, 3.f, -2.f }, { 1, 1, 1 } },
@@ -54,24 +54,73 @@ void Renderer::Render()
 		{ { -3.f, 0.f, -2.f }, { 1, 1, 1 } },
 		{ { 0.f, 0.f, -2.f }, { 1, 1, 1 } },
 		{ { 3.f, 0.f, -2.f }, { 1, 1, 1 } },
-		
+
 		{ { -3.f, -3.f, -2.f }, { 1, 1, 1 } },
 		{ { 0.f, -3.f, -2.f }, { 1, 1, 1 } },
 		{ { 3.f, -3.f, -2.f }, { 1, 1, 1 } },
+	};*/
+	//Define Mesh
+	std::vector<Mesh> meshes_world
+	{
+		Mesh
+		{
+			{
+			Vertex{ { -3.f, 3.f, -2.f } },
+			Vertex{ { 0.f, 3.f, -2.f } },
+			Vertex{ { 3.f, 3.f, -2.f } },
+			Vertex{ { -3.f, 0.f, -2.f } },
+			Vertex{ { 0.f, 0.f, -2.f } },
+			Vertex{ { 3.f, 0.f, -2.f } },
+			Vertex{ { -3.f, -3.f, -2.f } },
+			Vertex{ { 0.f, -3.f, -2.f } },
+			Vertex{ { 3.f, -3.f, -2.f } }
+		},
+			{
+			3, 0, 4, 1, 5, 2,
+			2, 6,
+			6, 3, 7, 4, 8, 5,
+		},
+		PrimitiveTopology::TriangleStrip
+		},
+
+		/*Mesh
+		{
+			{
+			Vertex{ { -3.f, 3.f, -2.f } },
+			Vertex{ { 0.f, 3.f, -2.f } },
+			Vertex{ { 3.f, 3.f, -2.f } },
+			Vertex{ { -3.f, 0.f, -2.f } },
+			Vertex{ { 0.f, 0.f, -2.f } },
+			Vertex{ { 3.f, 0.f, -2.f } },
+			Vertex{ { -3.f, -3.f, -2.f } },
+			Vertex{ { 0.f, -3.f, -2.f } },
+			Vertex{ { 3.f, -3.f, -2.f } }
+		},
+			{
+			3, 0, 1,	1, 4, 3,	 4, 1, 2,
+			2, 5, 4,	6, 3, 4,	 4, 7, 6,
+			7, 4, 5,	5, 8, 7
+		},
+		PrimitiveTopology::TriangleList
+		}*/
 	};
 
-	std::vector<Vertex> vertices_ndc{};
-	
-	VertexTransformationFunction(vertices_world, vertices_ndc);
+	VertexTransformationFunction(meshes_world);
 
 	SDL_FillRect(m_pBackBuffer, NULL, 6579300);
 
 	std::fill_n(m_pDepthBufferPixels, m_Width * m_Height, FLT_MAX);
 
-	std::vector<Vector2> triangleScreenSpace{};
+	std::vector<std::vector<Vector2>> triangleScreenSpace{};
+	if (triangleScreenSpace.size() != meshes_world.size())
+	{
+		triangleScreenSpace.resize(meshes_world.size());
+	}
 
-	NDCToScreenSpace(vertices_ndc, triangleScreenSpace);
-
+	for (size_t i{}; i < meshes_world.size(); ++i)
+	{
+		NDCToScreenSpace(meshes_world[i].vertices_out, triangleScreenSpace[i]);
+	}
 	//Lock BackBuffer
 	SDL_LockSurface(m_pBackBuffer);
 
@@ -87,108 +136,157 @@ void Renderer::Render()
 			//gradient /= 2.0f;
 
 			const Vector2& pixel{ px + .5f, py + .5f };
-			
+
 			//if triangles are outside bounding boxes don't check them
-			if (!BoundingBoxTest(triangleScreenSpace, pixel)) continue;
-
-			for(int i{}; i < m_TriangleIndices.size() - 2; ++i)
+			for (size_t t{}; t < triangleScreenSpace.size(); ++t)
 			{
-				if (i % 2 == 0)
+				if (!BoundingBoxTest(triangleScreenSpace[t], pixel)) continue;
+
+				if (meshes_world[t].primitiveTopology == PrimitiveTopology::TriangleStrip)
 				{
-					const Vector2& edgeV0V1 = triangleScreenSpace[m_TriangleIndices[i + 1]] - triangleScreenSpace[m_TriangleIndices[i]];
-					const Vector2& edgeV1V2 = triangleScreenSpace[m_TriangleIndices[i + 2]] - triangleScreenSpace[m_TriangleIndices[i + 1]];
-					const Vector2& edgeV2V0 = triangleScreenSpace[m_TriangleIndices[i]] - triangleScreenSpace[m_TriangleIndices[i + 2]];
-
-					Vector2 p2{ pixel - triangleScreenSpace[m_TriangleIndices[i]] };
-					const float v2Weight = Vector2::Cross(edgeV0V1, p2);
-
-					if (v2Weight < 0) continue;
-
-					p2 = pixel - triangleScreenSpace[m_TriangleIndices[i + 1]];
-					const float v0Weight = Vector2::Cross(edgeV1V2, p2);
-
-					if (v0Weight < 0) continue;
-
-					p2 = pixel - triangleScreenSpace[m_TriangleIndices[i + 2]];
-					const float v1Weight = Vector2::Cross(edgeV2V0, p2);
-
-					if (v1Weight < 0) continue;
-
-					const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-					const float w0 = v0Weight / totalTriangleArea;
-					const float w1 = v1Weight / totalTriangleArea;
-					const float w2 = v2Weight / totalTriangleArea;
-
-					Vector3 pixelBarycentric{ v0Weight * vertices_ndc[m_TriangleIndices[i]].position +
-						v1Weight * vertices_ndc[m_TriangleIndices[i + 1]].position +
-						v2Weight * vertices_ndc[m_TriangleIndices[i + 2]].position };
-
-					const float depth{ pixelBarycentric.z };
-
-					const int pixelIndex{ py * m_Width + px };
-					if (depth < m_pDepthBufferPixels[pixelIndex])
+					for (int i{}; i < meshes_world[t].indices.size() - 2; ++i)
 					{
-						m_pDepthBufferPixels[pixelIndex] = depth;
+						Vector3 pixelBarycentric{};
+
+						float w0{};
+						float w1{};
+						float w2{};
+
+						if (i % 2 == 0)
+						{
+							const Vector2& edgeV0V1 = triangleScreenSpace[t][meshes_world[t].indices[i + 1]] - triangleScreenSpace[t][meshes_world[t].indices[i]];
+							const Vector2& edgeV1V2 = triangleScreenSpace[t][meshes_world[t].indices[i + 2]] - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+							const Vector2& edgeV2V0 = triangleScreenSpace[t][meshes_world[t].indices[i]] - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+
+							Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
+							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
+
+							if (v2Weight < 0) continue;
+
+							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
+
+							if (v0Weight < 0) continue;
+
+							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
+
+							if (v1Weight < 0) continue;
+
+							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
+							w0 = v0Weight / totalTriangleArea;
+							w1 = v1Weight / totalTriangleArea;
+							w2 = v2Weight / totalTriangleArea;
+
+							pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
+								v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position +
+								v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position;
+						}
+
+						else
+						{
+							const Vector2& edgeV0V1 = triangleScreenSpace[t][meshes_world[t].indices[i + 2]] - triangleScreenSpace[t][meshes_world[t].indices[i]];
+							const Vector2& edgeV1V2 = triangleScreenSpace[t][meshes_world[t].indices[i + 1]] - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+							const Vector2& edgeV2V0 = triangleScreenSpace[t][meshes_world[t].indices[i]] - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+
+							Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
+							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
+
+							if (v2Weight < 0) continue;
+
+							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
+
+							if (v0Weight < 0) continue;
+
+							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
+
+							if (v1Weight < 0) continue;
+
+							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
+							w0 = v0Weight / totalTriangleArea;
+							w1 = v1Weight / totalTriangleArea;
+							w2 = v2Weight / totalTriangleArea;
+
+							pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
+								v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position +
+								v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position;
+						}
 
 
-						finalColor = { vertices_ndc[m_TriangleIndices[i]].color * w0 + vertices_ndc[m_TriangleIndices[i + 1]].color * w1 + vertices_ndc[m_TriangleIndices[i + 2]].color * w2 };
+						float depth = pixelBarycentric.z;
 
-						//Update Color in Buffer
-						finalColor.MaxToOne();
+						const int pixelIndex{ py * m_Width + px };
+						if (depth < m_pDepthBufferPixels[pixelIndex])
+						{
+							m_pDepthBufferPixels[pixelIndex] = depth;
 
-						m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
-							static_cast<uint8_t>(finalColor.r * 255),
-							static_cast<uint8_t>(finalColor.g * 255),
-							static_cast<uint8_t>(finalColor.b * 255));
+
+							finalColor = { meshes_world[t].vertices_out[meshes_world[t].indices[i]].color * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].color * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].color * w2 };
+
+							//Update Color in Buffer
+							finalColor.MaxToOne();
+
+							m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
+								static_cast<uint8_t>(finalColor.r * 255),
+								static_cast<uint8_t>(finalColor.g * 255),
+								static_cast<uint8_t>(finalColor.b * 255));
+						}
 					}
 				}
-				else
+
+				if (meshes_world[t].primitiveTopology == PrimitiveTopology::TriangleList)
 				{
-					const Vector2& edgeV0V1 = triangleScreenSpace[m_TriangleIndices[i + 2]] - triangleScreenSpace[m_TriangleIndices[i]];
-					const Vector2& edgeV1V2 = triangleScreenSpace[m_TriangleIndices[i + 1]] - triangleScreenSpace[m_TriangleIndices[i + 2]];
-					const Vector2& edgeV2V0 = triangleScreenSpace[m_TriangleIndices[i]] - triangleScreenSpace[m_TriangleIndices[i + 1]];
-
-					Vector2 p2{ pixel - triangleScreenSpace[m_TriangleIndices[i]] };
-					const float v2Weight = Vector2::Cross(edgeV0V1, p2);
-
-					if (v2Weight < 0) continue;
-
-					p2 = pixel - triangleScreenSpace[m_TriangleIndices[i + 2]];
-					const float v0Weight = Vector2::Cross(edgeV1V2, p2);
-
-					if (v0Weight < 0) continue;
-
-					p2 = pixel - triangleScreenSpace[m_TriangleIndices[i + 1]];
-					const float v1Weight = Vector2::Cross(edgeV2V0, p2);
-
-					if (v1Weight < 0) continue;
-
-					const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-					const float w0 = v0Weight / totalTriangleArea;
-					const float w1 = v1Weight / totalTriangleArea;
-					const float w2 = v2Weight / totalTriangleArea;
-
-					Vector3 pixelBarycentric{ v0Weight * vertices_ndc[m_TriangleIndices[i]].position +
-						v1Weight * vertices_ndc[m_TriangleIndices[i + 2]].position +
-						v2Weight * vertices_ndc[m_TriangleIndices[i + 1]].position };
-
-					const float depth{ pixelBarycentric.z };
-
-					const int pixelIndex{ py * m_Width + px };
-					if (depth < m_pDepthBufferPixels[pixelIndex])
+					for (int i{}; i < meshes_world[t].indices.size() - 2; i += 3)
 					{
-						m_pDepthBufferPixels[pixelIndex] = depth;
+						const Vector2& edgeV0V1 = triangleScreenSpace[t][meshes_world[t].indices[i + 1]] - triangleScreenSpace[t][meshes_world[t].indices[i]];
+						const Vector2& edgeV1V2 = triangleScreenSpace[t][meshes_world[t].indices[i + 2]] - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+						const Vector2& edgeV2V0 = triangleScreenSpace[t][meshes_world[t].indices[i]] - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+
+						Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
+						const float v2Weight = Vector2::Cross(edgeV0V1, p2);
+
+						if (v2Weight < 0) continue;
+
+						p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+						const float v0Weight = Vector2::Cross(edgeV1V2, p2);
+
+						if (v0Weight < 0) continue;
+
+						p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+						const float v1Weight = Vector2::Cross(edgeV2V0, p2);
+
+						if (v1Weight < 0) continue;
+
+						const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
+						const float w0 = v0Weight / totalTriangleArea;
+						const float w1 = v1Weight / totalTriangleArea;
+						const float w2 = v2Weight / totalTriangleArea;
+
+						const Vector3 pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
+							v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position +
+							v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position;
+
+						float depth = pixelBarycentric.z;
+
+						const int pixelIndex{ py * m_Width + px };
+
+						if (depth < m_pDepthBufferPixels[pixelIndex])
+						{
+							m_pDepthBufferPixels[pixelIndex] = depth;
 
 
-						finalColor = { vertices_ndc[m_TriangleIndices[i]].color * w0 + vertices_ndc[m_TriangleIndices[i + 2]].color * w1 + vertices_ndc[m_TriangleIndices[i + 2]].color * w2 };
+							finalColor = { meshes_world[t].vertices_out[meshes_world[t].indices[i]].color * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].color * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].color * w2 };
 
-						//Update Color in Buffer
-						finalColor.MaxToOne();
+							//Update Color in Buffer
+							finalColor.MaxToOne();
 
-						m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
-							static_cast<uint8_t>(finalColor.r * 255),
-							static_cast<uint8_t>(finalColor.g * 255),
-							static_cast<uint8_t>(finalColor.b * 255));
+							m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
+								static_cast<uint8_t>(finalColor.r * 255),
+								static_cast<uint8_t>(finalColor.g * 255),
+								static_cast<uint8_t>(finalColor.b * 255));
+						}
 					}
 				}
 			}
@@ -202,33 +300,36 @@ void Renderer::Render()
 	SDL_UpdateWindowSurface(m_pWindow);
 }
 
-void Renderer::VertexTransformationFunction(const std::vector<Vertex>& vertices_in, std::vector<Vertex>& vertices_out) const
+void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 {
-	if (vertices_out.size() < vertices_in.size())
-		vertices_out.resize(vertices_in.size());
-
-	//Todo > W1 Projection Stage
-	for (uint64_t i{}; i < vertices_in.size(); ++i)
+	for(Mesh& m : mesh)
 	{
-		vertices_out[i].position = m_Camera.viewMatrix.TransformPoint(vertices_in[i].position);
-		vertices_out[i].color = vertices_in[i].color;
+		if (m.vertices_out.size() < m.vertices.size())
+			m.vertices_out.resize(m.vertices.size());
 
-		//aspect ratio
-		vertices_out[i].position.x /= m_AspectRatio * m_Camera.fov;
-		vertices_out[i].position.y /= m_Camera.fov;
-
-		//perspective divide
-		if (vertices_out[i].position.z != 0)
+		//Todo > W1 Projection Stage
+		for (uint64_t i{}; i < m.vertices.size(); ++i)
 		{
-			vertices_out[i].position.x = vertices_out[i].position.x / vertices_out[i].position.z;
-			vertices_out[i].position.y = vertices_out[i].position.y / vertices_out[i].position.z;
-		}
+			m.vertices_out[i].position = m_Camera.viewMatrix.TransformPoint(m.vertices[i].position);
+			m.vertices_out[i].color = m.vertices[i].color;
 
-		vertices_out[i].position.z = vertices_out[i].position.z;
+			//aspect ratio
+			m.vertices_out[i].position.x /= m_AspectRatio * m_Camera.fov;
+			m.vertices_out[i].position.y /= m_Camera.fov;
+
+			//perspective divide
+			if (m.vertices_out[i].position.z != 0)
+			{
+				m.vertices_out[i].position.x = m.vertices_out[i].position.x / m.vertices_out[i].position.z;
+				m.vertices_out[i].position.y = m.vertices_out[i].position.y / m.vertices_out[i].position.z;
+			}
+
+			m.vertices_out[i].position.z = m.vertices_out[i].position.z;
+		}
 	}
 }
 
-void Renderer::NDCToScreenSpace(const std::vector <Vertex>& vertices_in, std::vector<Vector2>& screenSpace_out) const
+void Renderer::NDCToScreenSpace(const std::vector <Vertex_Out>& vertices_in, std::vector<Vector2>& screenSpace_out) const
 {
 	if (screenSpace_out.size() < vertices_in.size())
 	{
@@ -242,58 +343,58 @@ void Renderer::NDCToScreenSpace(const std::vector <Vertex>& vertices_in, std::ve
 	}
 }
 
-void Renderer::OptimiseTriangleIndex(std::vector<int>& triangleIndices)
-{
-	std::vector<int> temp;
-	int triangleCount{ 1 };
-	const size_t triangleVecSize{ m_TriangleIndices.size() };
-	for (size_t i{ 3 }; i < triangleVecSize; i += 3)
-	{
-		if (triangleCount % 2 == 0)
-		{
-			++triangleCount;
-			continue;
-		}
-
-		std::swap(triangleIndices[i + 1], triangleIndices[i + 2]);
-
-		++triangleCount;
-	}
-
-	temp.reserve(triangleVecSize);
-	for (size_t i{}; i < triangleVecSize; i += 3)
-	{
-		if (i + 3 >= m_TriangleIndices.size())
-		{
-			temp.emplace_back(triangleIndices[i]);
-			temp.emplace_back(triangleIndices[i + 1]);
-			temp.emplace_back(triangleIndices[i + 2]);
-			break;
-		}
-
-		if (triangleIndices[i + 1] == triangleIndices[i + 3] &&
-			triangleIndices[i + 2] == triangleIndices[i + 4])
-		{
-			temp.emplace_back(triangleIndices[i]);
-			continue;
-		}
-
-
-		if (triangleIndices[i + 1] == triangleIndices[i + 4] &&
-			triangleIndices[i + 2] == triangleIndices[i + 5])
-		{
-			temp.emplace_back(triangleIndices[i]);
-			continue;
-		}
-
-		temp.emplace_back(triangleIndices[i]);
-		temp.emplace_back(triangleIndices[i + 1]);
-		temp.emplace_back(triangleIndices[i + 2]);
-	}
-	triangleIndices.clear();
-	triangleIndices.resize(temp.size());
-	triangleIndices = temp;
-}
+//void Renderer::OptimiseTriangleIndex(std::vector<int>& triangleIndices)
+//{
+//	std::vector<int> temp;
+//	int triangleCount{ 1 };
+//	const size_t triangleVecSize{ meshes_world[i].indices.size() };
+//	for (size_t i{ 3 }; i < triangleVecSize; i += 3)
+//	{
+//		if (triangleCount % 2 == 0)
+//		{
+//			++triangleCount;
+//			continue;
+//		}
+//
+//		std::swap(triangleIndices[i + 1], triangleIndices[i + 2]);
+//
+//		++triangleCount;
+//	}
+//
+//	temp.reserve(triangleVecSize);
+//	for (size_t i{}; i < triangleVecSize; i += 3)
+//	{
+//		if (i + 3 >= meshes_world[i].indices.size())
+//		{
+//			temp.emplace_back(triangleIndices[i]);
+//			temp.emplace_back(triangleIndices[i + 1]);
+//			temp.emplace_back(triangleIndices[i + 2]);
+//			break;
+//		}
+//
+//		if (triangleIndices[i + 1] == triangleIndices[i + 3] &&
+//			triangleIndices[i + 2] == triangleIndices[i + 4])
+//		{
+//			temp.emplace_back(triangleIndices[i]);
+//			continue;
+//		}
+//
+//
+//		if (triangleIndices[i + 1] == triangleIndices[i + 4] &&
+//			triangleIndices[i + 2] == triangleIndices[i + 5])
+//		{
+//			temp.emplace_back(triangleIndices[i]);
+//			continue;
+//		}
+//
+//		temp.emplace_back(triangleIndices[i]);
+//		temp.emplace_back(triangleIndices[i + 1]);
+//		temp.emplace_back(triangleIndices[i + 2]);
+//	}
+//	triangleIndices.clear();
+//	triangleIndices.resize(temp.size());
+//	triangleIndices = temp;
+//}
 
 bool Renderer::SaveBufferToImage() const
 {
