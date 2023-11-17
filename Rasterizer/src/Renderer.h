@@ -35,6 +35,8 @@ namespace dae
 		void VertexTransformationFunction(const std::vector<Vertex>& vertices_in, std::vector<Vertex>& vertices_out) const;
 
 		void NDCToScreenSpace(const std::vector <Vertex>& vertices_in, std::vector<Vector2>& screenSpace_out) const;
+
+		
 	private:
 		SDL_Window* m_pWindow{};
 
@@ -49,6 +51,14 @@ namespace dae
 		int m_Width{};
 		int m_Height{};
 		float m_AspectRatio{};
+
+
+		std::vector<int> m_TriangleIndices
+		{
+			3, 0, 4, 1, 5, 2, 2, 6, 6, 3, 7, 4, 8, 5,
+		};
+
+		void OptimiseTriangleIndex(std::vector<int>& triangleIndices);
 
 		inline bool BoundingBoxTest(const std::vector<Vector2>& vertices, const Vector2& pixel);
 	};
