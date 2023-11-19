@@ -24,15 +24,32 @@ namespace dae
 		//TODO
 		//Load SDL_Surface using IMG_LOAD
 		//Create & Return a new Texture Object (using SDL_Surface)
+		SDL_Surface* temp { IMG_Load(path.c_str()) };
 
-		return nullptr;
+		return new Texture(temp);;
 	}
 
 	ColorRGB Texture::Sample(const Vector2& uv) const
 	{
 		//TODO
 		//Sample the correct texel for the given uv
+		const float texCoordX = m_pSurface->w * uv.x;
+		const float texCoordY = m_pSurface->h * uv.y;
 
-		return {};
+		const int pixelIndex{ int(texCoordY * m_pSurface->w + texCoordX) };
+
+		SDL_Colour colour{ 0, 0, 0, SDL_ALPHA_OPAQUE };
+
+		SDL_GetRGB(m_pSurfacePixels[pixelIndex], m_pSurface->format, &colour.r, &colour.g, &colour.b);
+
+		//SDL_assert(r == nullptr || g == nullptr || b == nullptr);
+
+		float red{ float(colour.r) }, green{ float(colour.g) }, blue{ float(colour.b) };
+
+		red /= 255.f;
+		green /= 255.f;
+		blue /= 255.f;
+
+		return { red, blue, green };
 	}
 }

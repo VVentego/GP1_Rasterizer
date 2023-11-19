@@ -43,6 +43,7 @@ namespace dae
 		SDL_Surface* m_pFrontBuffer{ nullptr };
 		SDL_Surface* m_pBackBuffer{ nullptr };
 		uint32_t* m_pBackBufferPixels{};
+		Texture* m_pTexture{ nullptr };
 
 		float* m_pDepthBufferPixels{};
 

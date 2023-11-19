@@ -27,12 +27,16 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	//Initialize Camera
 	m_Camera.Initialize(60.f, { .0f,.0f,-10.f });
 
+	m_pTexture = Texture::LoadFromFile("resources/uv_grid_2.png");
 	//OptimiseTriangleIndex(meshes_world[i].indices);
 }
 
 Renderer::~Renderer()
 {
 	delete[] m_pDepthBufferPixels;
+	delete m_pTexture;
+
+	m_pTexture = nullptr;
 }
 
 void Renderer::Update(Timer* pTimer)
@@ -65,22 +69,22 @@ void Renderer::Render()
 		Mesh
 		{
 			{
-			Vertex{ { -3.f, 3.f, -2.f } },
-			Vertex{ { 0.f, 3.f, -2.f } },
-			Vertex{ { 3.f, 3.f, -2.f } },
-			Vertex{ { -3.f, 0.f, -2.f } },
-			Vertex{ { 0.f, 0.f, -2.f } },
-			Vertex{ { 3.f, 0.f, -2.f } },
-			Vertex{ { -3.f, -3.f, -2.f } },
-			Vertex{ { 0.f, -3.f, -2.f } },
-			Vertex{ { 3.f, -3.f, -2.f } }
-		},
+				Vertex{ { -3.f, 3.f, -2.f }, { colors::White }, { 0.f, 0.f } },
+					Vertex{ { 0.f, 3.f, -2.f } , {colors::White}, {.5f, .0f} },
+					Vertex{ { 3.f, 3.f, -2.f } , {colors::White}, {1.f, 0.f} },
+					Vertex{ { -3.f, 0.f, -2.f }, {colors::White}, {0.f, .5f} },
+					Vertex{ { 0.f, 0.f, -2.f } , {colors::White}, {.5f, .5f} },
+					Vertex{ { 3.f, 0.f, -2.f } , {colors::White}, {1.f, .5f} },
+					Vertex{ { -3.f, -3.f, -2.f} , {colors::White}, {1.f, .5f} },
+					Vertex{ { 0.f, -3.f, -2.f }, {colors::White}, {.5f, 1.f} },
+					Vertex{ { 3.f, -3.f, -2.f }, {colors::White}, {1.f, 1.f} }
+			},
 			{
 			3, 0, 4, 1, 5, 2,
 			2, 6,
 			6, 3, 7, 4, 8, 5,
-		},
-		PrimitiveTopology::TriangleStrip
+			},
+			PrimitiveTopology::TriangleStrip
 		},
 
 		/*Mesh
@@ -146,12 +150,6 @@ void Renderer::Render()
 				{
 					for (int i{}; i < meshes_world[t].indices.size() - 2; ++i)
 					{
-						Vector3 pixelBarycentric{};
-
-						float w0{};
-						float w1{};
-						float w2{};
-
 						if (i % 2 == 0)
 						{
 							const Vector2& edgeV0V1 = triangleScreenSpace[t][meshes_world[t].indices[i + 1]] - triangleScreenSpace[t][meshes_world[t].indices[i]];
@@ -161,26 +159,48 @@ void Renderer::Render()
 							Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
 							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
 
-							if (v2Weight < 0) continue;
+							if (v2Weight <= 0) continue;
 
 							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
 							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
 
-							if (v0Weight < 0) continue;
+							if (v0Weight <= 0) continue;
 
 							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
 							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
 
-							if (v1Weight < 0) continue;
+							if (v1Weight <= 0) continue;
 
 							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-							w0 = v0Weight / totalTriangleArea;
-							w1 = v1Weight / totalTriangleArea;
-							w2 = v2Weight / totalTriangleArea;
+							float w0 = v0Weight / totalTriangleArea;
+							float w1 = v1Weight / totalTriangleArea;
+							float w2 = v2Weight / totalTriangleArea;
 
-							pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
+							const Vector3& pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
 								v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position +
 								v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position;
+
+							float depth = pixelBarycentric.z;
+
+							const int pixelIndex{ py * m_Width + px };
+							if (depth < m_pDepthBufferPixels[pixelIndex])
+							{
+								m_pDepthBufferPixels[pixelIndex] = depth;
+
+								Vector2 interpolatedUV{};
+
+								interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w2;
+
+								finalColor = m_pTexture->Sample(interpolatedUV);
+
+								//Update Color in Buffer
+								finalColor.MaxToOne();
+
+								m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
+									static_cast<uint8_t>(finalColor.r * 255),
+									static_cast<uint8_t>(finalColor.g * 255),
+									static_cast<uint8_t>(finalColor.b * 255));
+							}
 						}
 
 						else
@@ -192,47 +212,73 @@ void Renderer::Render()
 							Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
 							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
 
-							if (v2Weight < 0) continue;
+							if (v2Weight <= 0) continue;
 
 							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
 							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
 
-							if (v0Weight < 0) continue;
+							if (v0Weight <= 0) continue;
 
 							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
 							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
 
-							if (v1Weight < 0) continue;
+							if (v1Weight <= 0) continue;
 
 							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-							w0 = v0Weight / totalTriangleArea;
-							w1 = v1Weight / totalTriangleArea;
-							w2 = v2Weight / totalTriangleArea;
+							float w0 = v0Weight / totalTriangleArea;
+							float w1 = v1Weight / totalTriangleArea;
+							float w2 = v2Weight / totalTriangleArea;
 
-							pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
+							const Vector3& pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
 								v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position +
 								v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position;
+
+							float depth = pixelBarycentric.z;
+
+							const int pixelIndex{ py * m_Width + px };
+							if (depth < m_pDepthBufferPixels[pixelIndex])
+							{
+								m_pDepthBufferPixels[pixelIndex] = depth;
+
+								Vector2 interpolatedUV{};
+
+								interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w2;
+
+								finalColor = m_pTexture->Sample(interpolatedUV);
+
+								//Update Color in Buffer
+								finalColor.MaxToOne();
+
+								m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
+									static_cast<uint8_t>(finalColor.r * 255),
+									static_cast<uint8_t>(finalColor.g * 255),
+									static_cast<uint8_t>(finalColor.b * 255));
+							}
 						}
 
 
-						float depth = pixelBarycentric.z;
+						//float depth = pixelBarycentric.z;
 
-						const int pixelIndex{ py * m_Width + px };
-						if (depth < m_pDepthBufferPixels[pixelIndex])
-						{
-							m_pDepthBufferPixels[pixelIndex] = depth;
+						//const int pixelIndex{ py * m_Width + px };
+						//if (depth < m_pDepthBufferPixels[pixelIndex])
+						//{
+						//	m_pDepthBufferPixels[pixelIndex] = depth;
 
+						//	Vector2 interpolatedUV{};
+						//	if (i % 2 == 0) interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w2;
 
-							finalColor = { meshes_world[t].vertices_out[meshes_world[t].indices[i]].color * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].color * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].color * w2 };
+						//	else interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w2;
 
-							//Update Color in Buffer
-							finalColor.MaxToOne();
+						//	finalColor = m_pTexture->Sample(interpolatedUV);
 
-							m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
-								static_cast<uint8_t>(finalColor.r * 255),
-								static_cast<uint8_t>(finalColor.g * 255),
-								static_cast<uint8_t>(finalColor.b * 255));
-						}
+						//	//Update Color in Buffer
+						//	finalColor.MaxToOne();
+
+						//	m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
+						//		static_cast<uint8_t>(finalColor.r * 255),
+						//		static_cast<uint8_t>(finalColor.g * 255),
+						//		static_cast<uint8_t>(finalColor.b * 255));
+						//}
 					}
 				}
 
@@ -276,8 +322,9 @@ void Renderer::Render()
 						{
 							m_pDepthBufferPixels[pixelIndex] = depth;
 
+							Vector2 interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w2;
 
-							finalColor = { meshes_world[t].vertices_out[meshes_world[t].indices[i]].color * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].color * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].color * w2 };
+							finalColor = m_pTexture->Sample(interpolatedUV);
 
 							//Update Color in Buffer
 							finalColor.MaxToOne();
@@ -325,6 +372,7 @@ void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 			}
 
 			m.vertices_out[i].position.z = m.vertices_out[i].position.z;
+			m.vertices_out[i].uv = m.vertices[i].uv;
 		}
 	}
 }
