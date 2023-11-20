@@ -176,20 +176,24 @@ void Renderer::Render()
 							float w1 = v1Weight / totalTriangleArea;
 							float w2 = v2Weight / totalTriangleArea;
 
-							const Vector3& pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
-								v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position +
-								v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position;
+							//Interpolated z values
+							float z1 = w0 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z);
+							float z2 = w1 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z);
+							float z3 = w2 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z);
 
-							float depth = pixelBarycentric.z;
+							//Final depth value
+							float depth = 1.f / (z1 + z2 + z3);
 
 							const int pixelIndex{ py * m_Width + px };
 							if (depth < m_pDepthBufferPixels[pixelIndex])
 							{
 								m_pDepthBufferPixels[pixelIndex] = depth;
 
-								Vector2 interpolatedUV{};
+								Vector2 uV1 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z) * w0);
+								Vector2 uV2 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z) * w1);
+								Vector2 uV3 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z) * w2);
 
-								interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w2;
+								Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
 
 								finalColor = m_pTexture->Sample(interpolatedUV);
 
@@ -229,20 +233,24 @@ void Renderer::Render()
 							float w1 = v1Weight / totalTriangleArea;
 							float w2 = v2Weight / totalTriangleArea;
 
-							const Vector3& pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
-								v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position +
-								v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position;
+							//Interpolated z values
+							float z1 = w0 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z);
+							float z2 = w1 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z);
+							float z3 = w2 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z);
 
-							float depth = pixelBarycentric.z;
+							//Final depth value
+							float depth = 1.f / (z1 + z2 + z3);
 
 							const int pixelIndex{ py * m_Width + px };
 							if (depth < m_pDepthBufferPixels[pixelIndex])
 							{
 								m_pDepthBufferPixels[pixelIndex] = depth;
 
-								Vector2 interpolatedUV{};
+								Vector2 uV1 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z) * w0);
+								Vector2 uV2 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z) * w1);
+								Vector2 uV3 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z) * w2);
 
-								interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w2;
+								Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
 
 								finalColor = m_pTexture->Sample(interpolatedUV);
 
@@ -310,11 +318,14 @@ void Renderer::Render()
 						const float w1 = v1Weight / totalTriangleArea;
 						const float w2 = v2Weight / totalTriangleArea;
 
-						const Vector3 pixelBarycentric = v0Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i]].position +
-							v1Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position +
-							v2Weight * meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position;
+						//Interpolated z values
+						float z1 = w0 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z);
+						float z2 = w1 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z);
+						float z3 = w2 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z);
 
-						float depth = pixelBarycentric.z;
+						//Final depth value
+						float depth = 1.f / (z1 + z2 + z3);
+
 
 						const int pixelIndex{ py * m_Width + px };
 
@@ -322,7 +333,11 @@ void Renderer::Render()
 						{
 							m_pDepthBufferPixels[pixelIndex] = depth;
 
-							Vector2 interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w2;
+							Vector2 uV1 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z) * w0);
+							Vector2 uV2 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z) * w1);
+							Vector2 uV3 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i  + 2]].position.z) * w2);
+
+							Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
 
 							finalColor = m_pTexture->Sample(interpolatedUV);
 

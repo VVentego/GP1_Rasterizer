@@ -33,16 +33,17 @@ namespace dae
 	{
 		//TODO
 		//Sample the correct texel for the given uv
-		const float texCoordX = m_pSurface->w * uv.x;
-		const float texCoordY = m_pSurface->h * uv.y;
+		const float u{ std::ranges::clamp(uv.x, .0f, 1.f) };
+		const float v{ std::ranges::clamp(uv.y, .0f, 1.f) };
+
+		const float texCoordX = m_pSurface->w * u;
+		const float texCoordY = m_pSurface->h * v;
 
 		const int pixelIndex{ int(texCoordY * m_pSurface->w + texCoordX) };
 
 		SDL_Colour colour{ 0, 0, 0, SDL_ALPHA_OPAQUE };
 
 		SDL_GetRGB(m_pSurfacePixels[pixelIndex], m_pSurface->format, &colour.r, &colour.g, &colour.b);
-
-		//SDL_assert(r == nullptr || g == nullptr || b == nullptr);
 
 		float red{ float(colour.r) }, green{ float(colour.g) }, blue{ float(colour.b) };
 
