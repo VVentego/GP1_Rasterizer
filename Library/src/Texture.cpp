@@ -26,7 +26,7 @@ namespace dae
 		//Create & Return a new Texture Object (using SDL_Surface)
 		SDL_Surface* temp { IMG_Load(path.c_str()) };
 
-		return new Texture(temp);;
+		return new Texture(temp);
 	}
 
 	ColorRGB Texture::Sample(const Vector2& uv) const
@@ -36,8 +36,8 @@ namespace dae
 		const float u{ std::ranges::clamp(uv.x, .0f, 1.f) };
 		const float v{ std::ranges::clamp(uv.y, .0f, 1.f) };
 
-		const float texCoordX = m_pSurface->w * u;
-		const float texCoordY = m_pSurface->h * v;
+		const float texCoordX = m_pSurface->w * u + .5f;
+		const float texCoordY = m_pSurface->h * v + .5f;
 
 		const int pixelIndex{ int(texCoordY * m_pSurface->w + texCoordX) };
 

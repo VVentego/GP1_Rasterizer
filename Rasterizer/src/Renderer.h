@@ -52,9 +52,5 @@ namespace dae
 		int m_Width{};
 		int m_Height{};
 		float m_AspectRatio{};
-
-		//void OptimiseTriangleIndex(std::vector<int>& triangleIndices);
-
-		inline bool BoundingBoxTest(const std::vector<Vector2>& vertices, const Vector2& pixel);
 	};
 }

@@ -115,15 +115,15 @@ void Renderer::Render()
 
 	std::fill_n(m_pDepthBufferPixels, m_Width * m_Height, FLT_MAX);
 
-	std::vector<std::vector<Vector2>> triangleScreenSpace{};
-	if (triangleScreenSpace.size() != meshes_world.size())
+	std::vector<std::vector<Vector2>> meshesScreenSpace{};
+	if (meshesScreenSpace.size() != meshes_world.size())
 	{
-		triangleScreenSpace.resize(meshes_world.size());
+		meshesScreenSpace.resize(meshes_world.size());
 	}
 
 	for (size_t i{}; i < meshes_world.size(); ++i)
 	{
-		NDCToScreenSpace(meshes_world[i].vertices_out, triangleScreenSpace[i]);
+		NDCToScreenSpace(meshes_world[i].vertices_out, meshesScreenSpace[i]);
 	}
 	//Lock BackBuffer
 	SDL_LockSurface(m_pBackBuffer);
@@ -131,66 +131,97 @@ void Renderer::Render()
 	ColorRGB finalColor{ 0.f,0.f,0.f };
 
 	//RENDER LOGIC
-	for (int px{}; px < m_Width; ++px)
-	{
-		for (int py{}; py < m_Height; ++py)
-		{
 			//float gradient = px / static_cast<float>(m_Width);
 			//gradient += py / static_cast<float>(m_Width);
 			//gradient /= 2.0f;
 
-			const Vector2& pixel{ px + .5f, py + .5f };
 
-			//if triangles are outside bounding boxes don't check them
-			for (size_t t{}; t < triangleScreenSpace.size(); ++t)
+			for (size_t t{}; t < meshesScreenSpace.size(); ++t)
 			{
-				if (!BoundingBoxTest(triangleScreenSpace[t], pixel)) continue;
-
-				if (meshes_world[t].primitiveTopology == PrimitiveTopology::TriangleStrip)
+				for (size_t i{}; i < (meshes_world[t].primitiveTopology == PrimitiveTopology::TriangleList ? meshes_world[t].indices.size() / 3 : meshes_world[t].indices.size() - 2); ++i)
 				{
-					for (int i{}; i < meshes_world[t].indices.size() - 2; ++i)
-					{
-						const Vector2& v0{ triangleScreenSpace[t][meshes_world[t].indices[i]] };
-						const Vector2& v1{ triangleScreenSpace[t][meshes_world[t].indices[i + 1]] };
-						const Vector2& v2{ triangleScreenSpace[t][meshes_world[t].indices[i + 2]] };
+					int i0{}, i1{}, i2{};
 
-						if (i % 2 == 0)
+					if(meshes_world[t].primitiveTopology == PrimitiveTopology::TriangleStrip)
+					{
+						if(i % 2 == 0)
 						{
+							i0 = i;
+							i1 = i + 1;
+							i2 = i + 2;
+						}
+						else
+						{
+							i0 = i;
+							i1 = i + 2;
+							i2 = i + 1;
+						}
+					}
+					else
+					{
+						i0 = i * 3;
+						i1 = i * 3 + 1;
+						i2 = i * 3 + 2;
+					}
+
+					const Vector2& v0{ meshesScreenSpace[t][meshes_world[t].indices[i0]] };
+					const Vector2& v1{ meshesScreenSpace[t][meshes_world[t].indices[i1]] };
+					const Vector2& v2{ meshesScreenSpace[t][meshes_world[t].indices[i2]] };
+
+					//if triangles are outside bounding boxes don't check them
+					//Boundingbox
+					int leftBound{ int(std::min(std::min(v0.x, v1.x), v2.x)) };
+					int rightBound{ int(std::max(std::max(v0.x, v1.x), v2.x)) };
+					int topBound{ int(std::min(std::min(v0.y, v1.y), v2.y)) };
+					int bottomBound{ int(std::max(std::max(v0.y, v1.y), v2.y)) };
+
+					leftBound = std::clamp(leftBound, 0, m_Width - 1);
+					rightBound = std::clamp(rightBound, 0, m_Width - 1);
+					topBound = std::clamp(topBound, 0, m_Height - 1);
+					bottomBound = std::clamp(bottomBound, 0, m_Height - 1);
+
+					for (int px{ leftBound }; px < rightBound; ++px)
+					{
+						for (int py{ topBound }; py < bottomBound; ++py)
+						{
+							const Vector2& pixel{ px + .5f, py + .5f };
+
 							const Vector2& edgeV0V1 = v1 - v0;
 							const Vector2& edgeV1V2 = v2 - v1;
 							const Vector2& edgeV2V0 = v0 - v2;
 
+							const float areaTriangle{ Vector2::Cross(edgeV2V0, edgeV0V1) };
+
+							if (abs(areaTriangle) <= FLT_EPSILON) continue;
+
 							Vector2 p2{ pixel - v0 };
 							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
 
-							if (v2Weight <= 0) continue;
+							if (v2Weight < 0) continue;
 
 							p2 = pixel - v1;
-							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
+						const float v0Weight = Vector2::Cross(edgeV1V2, p2);
 
-							if (v0Weight <= 0) continue;
+							if (v0Weight < 0) continue;
 
 							p2 = pixel - v2;
-							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
+						const float v1Weight = Vector2::Cross(edgeV2V0, p2);
 
-							if (v1Weight <= 0) continue;
+							if (v1Weight < 0) continue;
 
-							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-							if (totalTriangleArea < .9f) continue;
-
-							const float w0 = v0Weight / totalTriangleArea;
-							const float w1 = v1Weight / totalTriangleArea;
-							const float w2 = v2Weight / totalTriangleArea;
+							const float w0 = v0Weight / areaTriangle;
+							const float w1 = v1Weight / areaTriangle;
+							const float w2 = v2Weight / areaTriangle;
 
 							//original z values
-							const float v0Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z };
-							const float v1Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z };
-							const float v2Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z };
+							const float v0Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i0]].position.z };
+							const float v1Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i1]].position.z };
+							const float v2Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i2]].position.z };
 
 							//Interpolated z values
-							float z0 = w0 * (1.f / v0Z);
-							float z1 = w1 * (1.f / v1Z);
-							float z2 = w2 * (1.f / v2Z);
+							float z0 = w0 / v0Z;
+							float z1 = w1 / v1Z;
+							float z2 = w2 / v2Z;
 
 							//Final depth value
 							float depth = 1.f / (z0 + z1 + z2);
@@ -200,9 +231,9 @@ void Renderer::Render()
 							{
 								m_pDepthBufferPixels[pixelIndex] = depth;
 
-								const Vector2& vertexUv0{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv };
-								const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv };
-								const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv };
+								const Vector2& vertexUv0{ meshes_world[t].vertices_out[meshes_world[t].indices[i0]].uv };
+								const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i1]].uv };
+								const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i2]].uv };
 
 								Vector2 uV1 = ((vertexUv0 / v0Z) * w0);
 								Vector2 uV2 = ((vertexUv1 / v1Z) * w1);
@@ -221,154 +252,9 @@ void Renderer::Render()
 									static_cast<uint8_t>(finalColor.b * 255));
 							}
 						}
-
-						else
-						{
-							const Vector2& edgeV0V1 = v2 - v0;
-							const Vector2& edgeV1V2 = v1 - v2;
-							const Vector2& edgeV2V0 = v0 - v1;
-
-							Vector2 p2{ pixel - v0 };
-							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
-
-							if (v2Weight <= 0) continue;
-
-							p2 = pixel - v2;
-							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
-
-							if (v0Weight <= 0) continue;
-
-							p2 = pixel - v1;
-							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
-
-							if (v1Weight <= 0) continue;
-
-							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-							if (totalTriangleArea <= 0) continue;
-
-							const float w0 = v0Weight / totalTriangleArea;
-							const float w1 = v1Weight / totalTriangleArea;
-							const float w2 = v2Weight / totalTriangleArea;
-
-							//original z values
-							const float v0Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z };
-							const float v1Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z };
-							const float v2Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z };
-
-							//Interpolated z values
-							const float z0 = w0 * (1.f / v0Z);
-							const float z1 = w1 * (1.f / v2Z);
-							const float z2 = w2 * (1.f / v1Z);
-
-							//Final depth value
-							float depth = 1.f / (z0 + z1 + z2);
-
-							const int pixelIndex{ py * m_Width + px };
-							if (depth < m_pDepthBufferPixels[pixelIndex])
-							{
-								m_pDepthBufferPixels[pixelIndex] = depth;
-
-								const Vector2& vertexUv0{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv };
-								const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv };
-								const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv };
-
-								Vector2 uV1 = ((vertexUv0 / v0Z) * w0);
-								Vector2 uV2 = ((vertexUv2 / v2Z) * w1);
-								Vector2 uV3 = ((vertexUv1 / v1Z) * w2);
-
-								Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
-
-								finalColor = m_pTexture->Sample(interpolatedUV);
-
-								//Update Color in Buffer
-								finalColor.MaxToOne();
-
-								m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
-									static_cast<uint8_t>(finalColor.r * 255),
-									static_cast<uint8_t>(finalColor.g * 255),
-									static_cast<uint8_t>(finalColor.b * 255));
-							}
-						}
-					}
-				}
-
-				if (meshes_world[t].primitiveTopology == PrimitiveTopology::TriangleList)
-				{
-					for (int i{}; i < meshes_world[t].indices.size() - 2; i += 3)
-					{
-						const Vector2& v0{ triangleScreenSpace[t][meshes_world[t].indices[i]] };
-						const Vector2& v1{ triangleScreenSpace[t][meshes_world[t].indices[i + 1]] };
-						const Vector2& v2{ triangleScreenSpace[t][meshes_world[t].indices[i + 2]] };
-
-						const Vector2& edgeV0V1 = v1 - v0;
-						const Vector2& edgeV1V2 = v2 - v1;
-						const Vector2& edgeV2V0 = v0 - v2;
-
-						Vector2 p2{ pixel - v0 };
-						const float v2Weight = Vector2::Cross(edgeV0V1, p2);
-
-						if (v2Weight < 0) continue;
-
-						p2 = pixel - v1;
-						const float v0Weight = Vector2::Cross(edgeV1V2, p2);
-
-						if (v0Weight < 0) continue;
-
-						p2 = pixel - v2;
-						const float v1Weight = Vector2::Cross(edgeV2V0, p2);
-
-						if (v1Weight < 0) continue;
-
-						const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-						const float w0 = v0Weight / totalTriangleArea;
-						const float w1 = v1Weight / totalTriangleArea;
-						const float w2 = v2Weight / totalTriangleArea;
-
-						//original z values
-						const float v0Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z };
-						const float v1Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z };
-						const float v2Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z };
-
-						//Interpolated z values
-						float z0 = w0 * (1.f / v0Z);
-						float z1 = w1 * (1.f / v1Z);
-						float z2 = w2 * (1.f / v2Z);
-
-						//Final depth value
-						float depth = 1.f / (z0 + z1 + z2);
-
-
-						const int pixelIndex{ py * m_Width + px };
-
-						if (depth < m_pDepthBufferPixels[pixelIndex])
-						{
-							m_pDepthBufferPixels[pixelIndex] = depth;
-
-							const Vector2& vertexUv0{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv };
-							const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv };
-							const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv };
-
-							Vector2 uV1 = ((vertexUv0 / v0Z) * w0);
-							Vector2 uV2 = ((vertexUv1 / v1Z) * w1);
-							Vector2 uV3 = ((vertexUv2 / v2Z) * w2);
-
-							Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
-
-							finalColor = m_pTexture->Sample(interpolatedUV);
-
-							//Update Color in Buffer
-							finalColor.MaxToOne();
-
-							m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
-								static_cast<uint8_t>(finalColor.r * 255),
-								static_cast<uint8_t>(finalColor.g * 255),
-								static_cast<uint8_t>(finalColor.b * 255));
-						}
 					}
 				}
 			}
-		}
-	}
 
 	//@END
 	//Update SDL Surface
@@ -397,11 +283,10 @@ void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 			//perspective divide
 			if (m.vertices_out[i].position.z != 0)
 			{
-				m.vertices_out[i].position.x = m.vertices_out[i].position.x / m.vertices_out[i].position.z;
-				m.vertices_out[i].position.y = m.vertices_out[i].position.y / m.vertices_out[i].position.z;
+				m.vertices_out[i].position.x /= m.vertices_out[i].position.z;
+				m.vertices_out[i].position.y /= m.vertices_out[i].position.z;
 			}
 
-			m.vertices_out[i].position.z = m.vertices_out[i].position.z;
 			m.vertices_out[i].uv = m.vertices[i].uv;
 		}
 	}
@@ -421,84 +306,7 @@ void Renderer::NDCToScreenSpace(const std::vector <Vertex_Out>& vertices_in, std
 	}
 }
 
-//void Renderer::OptimiseTriangleIndex(std::vector<int>& triangleIndices)
-//{
-//	std::vector<int> temp;
-//	int triangleCount{ 1 };
-//	const size_t triangleVecSize{ meshes_world[i].indices.size() };
-//	for (size_t i{ 3 }; i < triangleVecSize; i += 3)
-//	{
-//		if (triangleCount % 2 == 0)
-//		{
-//			++triangleCount;
-//			continue;
-//		}
-//
-//		std::swap(triangleIndices[i + 1], triangleIndices[i + 2]);
-//
-//		++triangleCount;
-//	}
-//
-//	temp.reserve(triangleVecSize);
-//	for (size_t i{}; i < triangleVecSize; i += 3)
-//	{
-//		if (i + 3 >= meshes_world[i].indices.size())
-//		{
-//			temp.emplace_back(triangleIndices[i]);
-//			temp.emplace_back(triangleIndices[i + 1]);
-//			temp.emplace_back(triangleIndices[i + 2]);
-//			break;
-//		}
-//
-//		if (triangleIndices[i + 1] == triangleIndices[i + 3] &&
-//			triangleIndices[i + 2] == triangleIndices[i + 4])
-//		{
-//			temp.emplace_back(triangleIndices[i]);
-//			continue;
-//		}
-//
-//
-//		if (triangleIndices[i + 1] == triangleIndices[i + 4] &&
-//			triangleIndices[i + 2] == triangleIndices[i + 5])
-//		{
-//			temp.emplace_back(triangleIndices[i]);
-//			continue;
-//		}
-//
-//		temp.emplace_back(triangleIndices[i]);
-//		temp.emplace_back(triangleIndices[i + 1]);
-//		temp.emplace_back(triangleIndices[i + 2]);
-//	}
-//	triangleIndices.clear();
-//	triangleIndices.resize(temp.size());
-//	triangleIndices = temp;
-//}
-
 bool Renderer::SaveBufferToImage() const
 {
 	return SDL_SaveBMP(m_pBackBuffer, "Rasterizer_ColorBuffer.bmp");
-}
-
-inline bool Renderer::BoundingBoxTest(const std::vector<Vector2>& vertices, const Vector2& pixel)
-{
-	Vector2 min{ vertices[0] }, max{ vertices[0] };
-
-	for (Vector2 v : vertices)
-	{
-		min.x = std::min(v.x, min.x);
-		min.y = std::min(v.y, min.y);
-
-		max.x = std::max(v.x, max.x);
-		max.y = std::max(v.y, max.y);
-
-		if (max.x <= 0 || min.x >= m_Width - 1) return false;
-
-		if (max.y <= 0 || min.y >= m_Height - 1) return false;
-	}
-
-	if (pixel.x < min.x || pixel.x > max.x) return false;
-
-	if (pixel.y < min.y || pixel.y > max.y) return false;
-
-	return true;
 }
