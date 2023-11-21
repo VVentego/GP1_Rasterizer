@@ -75,7 +75,7 @@ void Renderer::Render()
 					Vertex{ { -3.f, 0.f, -2.f }, {colors::White}, {0.f, .5f} },
 					Vertex{ { 0.f, 0.f, -2.f } , {colors::White}, {.5f, .5f} },
 					Vertex{ { 3.f, 0.f, -2.f } , {colors::White}, {1.f, .5f} },
-					Vertex{ { -3.f, -3.f, -2.f} , {colors::White}, {1.f, .5f} },
+					Vertex{ { -3.f, -3.f, -2.f} , {colors::White}, {.0f, 1.f} },
 					Vertex{ { 0.f, -3.f, -2.f }, {colors::White}, {.5f, 1.f} },
 					Vertex{ { 3.f, -3.f, -2.f }, {colors::White}, {1.f, 1.f} }
 			},
@@ -150,48 +150,63 @@ void Renderer::Render()
 				{
 					for (int i{}; i < meshes_world[t].indices.size() - 2; ++i)
 					{
+						const Vector2& v0{ triangleScreenSpace[t][meshes_world[t].indices[i]] };
+						const Vector2& v1{ triangleScreenSpace[t][meshes_world[t].indices[i + 1]] };
+						const Vector2& v2{ triangleScreenSpace[t][meshes_world[t].indices[i + 2]] };
+
 						if (i % 2 == 0)
 						{
-							const Vector2& edgeV0V1 = triangleScreenSpace[t][meshes_world[t].indices[i + 1]] - triangleScreenSpace[t][meshes_world[t].indices[i]];
-							const Vector2& edgeV1V2 = triangleScreenSpace[t][meshes_world[t].indices[i + 2]] - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
-							const Vector2& edgeV2V0 = triangleScreenSpace[t][meshes_world[t].indices[i]] - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+							const Vector2& edgeV0V1 = v1 - v0;
+							const Vector2& edgeV1V2 = v2 - v1;
+							const Vector2& edgeV2V0 = v0 - v2;
 
-							Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
+							Vector2 p2{ pixel - v0 };
 							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
 
 							if (v2Weight <= 0) continue;
 
-							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+							p2 = pixel - v1;
 							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
 
 							if (v0Weight <= 0) continue;
 
-							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+							p2 = pixel - v2;
 							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
 
 							if (v1Weight <= 0) continue;
 
 							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-							float w0 = v0Weight / totalTriangleArea;
-							float w1 = v1Weight / totalTriangleArea;
-							float w2 = v2Weight / totalTriangleArea;
+							if (totalTriangleArea < .9f) continue;
+
+							const float w0 = v0Weight / totalTriangleArea;
+							const float w1 = v1Weight / totalTriangleArea;
+							const float w2 = v2Weight / totalTriangleArea;
+
+							//original z values
+							const float v0Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z };
+							const float v1Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z };
+							const float v2Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z };
 
 							//Interpolated z values
-							float z1 = w0 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z);
-							float z2 = w1 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z);
-							float z3 = w2 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z);
+							float z0 = w0 * (1.f / v0Z);
+							float z1 = w1 * (1.f / v1Z);
+							float z2 = w2 * (1.f / v2Z);
 
 							//Final depth value
-							float depth = 1.f / (z1 + z2 + z3);
+							float depth = 1.f / (z0 + z1 + z2);
 
 							const int pixelIndex{ py * m_Width + px };
 							if (depth < m_pDepthBufferPixels[pixelIndex])
 							{
 								m_pDepthBufferPixels[pixelIndex] = depth;
 
-								Vector2 uV1 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z) * w0);
-								Vector2 uV2 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z) * w1);
-								Vector2 uV3 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z) * w2);
+								const Vector2& vertexUv0{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv };
+								const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv };
+								const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv };
+
+								Vector2 uV1 = ((vertexUv0 / v0Z) * w0);
+								Vector2 uV2 = ((vertexUv1 / v1Z) * w1);
+								Vector2 uV3 = ((vertexUv2 / v2Z) * w2);
 
 								Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
 
@@ -209,46 +224,57 @@ void Renderer::Render()
 
 						else
 						{
-							const Vector2& edgeV0V1 = triangleScreenSpace[t][meshes_world[t].indices[i + 2]] - triangleScreenSpace[t][meshes_world[t].indices[i]];
-							const Vector2& edgeV1V2 = triangleScreenSpace[t][meshes_world[t].indices[i + 1]] - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
-							const Vector2& edgeV2V0 = triangleScreenSpace[t][meshes_world[t].indices[i]] - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+							const Vector2& edgeV0V1 = v2 - v0;
+							const Vector2& edgeV1V2 = v1 - v2;
+							const Vector2& edgeV2V0 = v0 - v1;
 
-							Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
+							Vector2 p2{ pixel - v0 };
 							const float v2Weight = Vector2::Cross(edgeV0V1, p2);
 
 							if (v2Weight <= 0) continue;
 
-							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+							p2 = pixel - v2;
 							const float v0Weight = Vector2::Cross(edgeV1V2, p2);
 
 							if (v0Weight <= 0) continue;
 
-							p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+							p2 = pixel - v1;
 							const float v1Weight = Vector2::Cross(edgeV2V0, p2);
 
 							if (v1Weight <= 0) continue;
 
 							const float totalTriangleArea{ v0Weight + v1Weight + v2Weight };
-							float w0 = v0Weight / totalTriangleArea;
-							float w1 = v1Weight / totalTriangleArea;
-							float w2 = v2Weight / totalTriangleArea;
+							if (totalTriangleArea <= 0) continue;
+
+							const float w0 = v0Weight / totalTriangleArea;
+							const float w1 = v1Weight / totalTriangleArea;
+							const float w2 = v2Weight / totalTriangleArea;
+
+							//original z values
+							const float v0Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z };
+							const float v1Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z };
+							const float v2Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z };
 
 							//Interpolated z values
-							float z1 = w0 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z);
-							float z2 = w1 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z);
-							float z3 = w2 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z);
+							const float z0 = w0 * (1.f / v0Z);
+							const float z1 = w1 * (1.f / v2Z);
+							const float z2 = w2 * (1.f / v1Z);
 
 							//Final depth value
-							float depth = 1.f / (z1 + z2 + z3);
+							float depth = 1.f / (z0 + z1 + z2);
 
 							const int pixelIndex{ py * m_Width + px };
 							if (depth < m_pDepthBufferPixels[pixelIndex])
 							{
 								m_pDepthBufferPixels[pixelIndex] = depth;
 
-								Vector2 uV1 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z) * w0);
-								Vector2 uV2 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z) * w1);
-								Vector2 uV3 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z) * w2);
+								const Vector2& vertexUv0{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv };
+								const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv };
+								const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv };
+
+								Vector2 uV1 = ((vertexUv0 / v0Z) * w0);
+								Vector2 uV2 = ((vertexUv2 / v2Z) * w1);
+								Vector2 uV3 = ((vertexUv1 / v1Z) * w2);
 
 								Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
 
@@ -263,30 +289,6 @@ void Renderer::Render()
 									static_cast<uint8_t>(finalColor.b * 255));
 							}
 						}
-
-
-						//float depth = pixelBarycentric.z;
-
-						//const int pixelIndex{ py * m_Width + px };
-						//if (depth < m_pDepthBufferPixels[pixelIndex])
-						//{
-						//	m_pDepthBufferPixels[pixelIndex] = depth;
-
-						//	Vector2 interpolatedUV{};
-						//	if (i % 2 == 0) interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w2;
-
-						//	else interpolatedUV = meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv * w0 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv * w1 + meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv * w2;
-
-						//	finalColor = m_pTexture->Sample(interpolatedUV);
-
-						//	//Update Color in Buffer
-						//	finalColor.MaxToOne();
-
-						//	m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
-						//		static_cast<uint8_t>(finalColor.r * 255),
-						//		static_cast<uint8_t>(finalColor.g * 255),
-						//		static_cast<uint8_t>(finalColor.b * 255));
-						//}
 					}
 				}
 
@@ -294,21 +296,25 @@ void Renderer::Render()
 				{
 					for (int i{}; i < meshes_world[t].indices.size() - 2; i += 3)
 					{
-						const Vector2& edgeV0V1 = triangleScreenSpace[t][meshes_world[t].indices[i + 1]] - triangleScreenSpace[t][meshes_world[t].indices[i]];
-						const Vector2& edgeV1V2 = triangleScreenSpace[t][meshes_world[t].indices[i + 2]] - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
-						const Vector2& edgeV2V0 = triangleScreenSpace[t][meshes_world[t].indices[i]] - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+						const Vector2& v0{ triangleScreenSpace[t][meshes_world[t].indices[i]] };
+						const Vector2& v1{ triangleScreenSpace[t][meshes_world[t].indices[i + 1]] };
+						const Vector2& v2{ triangleScreenSpace[t][meshes_world[t].indices[i + 2]] };
 
-						Vector2 p2{ pixel - triangleScreenSpace[t][meshes_world[t].indices[i]] };
+						const Vector2& edgeV0V1 = v1 - v0;
+						const Vector2& edgeV1V2 = v2 - v1;
+						const Vector2& edgeV2V0 = v0 - v2;
+
+						Vector2 p2{ pixel - v0 };
 						const float v2Weight = Vector2::Cross(edgeV0V1, p2);
 
 						if (v2Weight < 0) continue;
 
-						p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 1]];
+						p2 = pixel - v1;
 						const float v0Weight = Vector2::Cross(edgeV1V2, p2);
 
 						if (v0Weight < 0) continue;
 
-						p2 = pixel - triangleScreenSpace[t][meshes_world[t].indices[i + 2]];
+						p2 = pixel - v2;
 						const float v1Weight = Vector2::Cross(edgeV2V0, p2);
 
 						if (v1Weight < 0) continue;
@@ -318,13 +324,18 @@ void Renderer::Render()
 						const float w1 = v1Weight / totalTriangleArea;
 						const float w2 = v2Weight / totalTriangleArea;
 
+						//original z values
+						const float v0Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z };
+						const float v1Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z };
+						const float v2Z{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z };
+
 						//Interpolated z values
-						float z1 = w0 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z);
-						float z2 = w1 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z);
-						float z3 = w2 * (1.f / meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].position.z);
+						float z0 = w0 * (1.f / v0Z);
+						float z1 = w1 * (1.f / v1Z);
+						float z2 = w2 * (1.f / v2Z);
 
 						//Final depth value
-						float depth = 1.f / (z1 + z2 + z3);
+						float depth = 1.f / (z0 + z1 + z2);
 
 
 						const int pixelIndex{ py * m_Width + px };
@@ -333,9 +344,13 @@ void Renderer::Render()
 						{
 							m_pDepthBufferPixels[pixelIndex] = depth;
 
-							Vector2 uV1 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i]].position.z) * w0);
-							Vector2 uV2 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].position.z) * w1);
-							Vector2 uV3 = ((meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv / meshes_world[t].vertices_out[meshes_world[t].indices[i  + 2]].position.z) * w2);
+							const Vector2& vertexUv0{ meshes_world[t].vertices_out[meshes_world[t].indices[i]].uv };
+							const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 1]].uv };
+							const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i + 2]].uv };
+
+							Vector2 uV1 = ((vertexUv0 / v0Z) * w0);
+							Vector2 uV2 = ((vertexUv1 / v1Z) * w1);
+							Vector2 uV3 = ((vertexUv2 / v2Z) * w2);
 
 							Vector2 interpolatedUV = (uV1 + uV2 + uV3) * depth;
 
