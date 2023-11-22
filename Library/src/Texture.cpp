@@ -2,6 +2,8 @@
 #include "Vector2.h"
 #include <SDL_image.h>
 
+#include <iostream>
+
 namespace dae
 {
 	Texture::Texture(SDL_Surface* pSurface) :
@@ -33,19 +35,20 @@ namespace dae
 	{
 		//TODO
 		//Sample the correct texel for the given uv
+		
 		const float u{ std::ranges::clamp(uv.x, .0f, 1.f) };
 		const float v{ std::ranges::clamp(uv.y, .0f, 1.f) };
 
-		const float texCoordX = m_pSurface->w * u + .5f;
-		const float texCoordY = m_pSurface->h * v + .5f;
+		const int texCoordX = static_cast<int>(m_pSurface->w * u + .5f);
+		const int texCoordY = static_cast<int>(m_pSurface->h * v + .5f);
 
-		const int pixelIndex{ int(texCoordY * m_pSurface->w + texCoordX) };
+		const int pixelIndex{ texCoordY * m_pSurface->w + texCoordX};
 
 		SDL_Colour colour{ 0, 0, 0, SDL_ALPHA_OPAQUE };
 
 		SDL_GetRGB(m_pSurfacePixels[pixelIndex], m_pSurface->format, &colour.r, &colour.g, &colour.b);
 
-		float red{ float(colour.r) }, green{ float(colour.g) }, blue{ float(colour.b) };
+		float red{ static_cast<float>(colour.r) }, green{ static_cast<float>(colour.g) }, blue{ static_cast<float>(colour.b) };
 
 		red /= 255.f;
 		green /= 255.f;
