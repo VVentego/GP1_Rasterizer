@@ -44,7 +44,10 @@ namespace dae
 		SDL_Surface* m_pFrontBuffer{ nullptr };
 		SDL_Surface* m_pBackBuffer{ nullptr };
 		uint32_t* m_pBackBufferPixels{};
+		Mesh m_pTukTukMesh{};
 		Texture* m_pTexture{ nullptr };
+
+		std::vector<Mesh> meshes_world{};
 
 		float* m_pDepthBufferPixels{};
 

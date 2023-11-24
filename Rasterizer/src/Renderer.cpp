@@ -27,8 +27,14 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	//Initialize Camera
 	m_Camera.Initialize(60.f, { .0f,.0f,-10.f }, m_AspectRatio);
 
-	m_pTexture = Texture::LoadFromFile("resources/uv_grid_2.png");
-	//OptimiseTriangleIndex(meshes_world[i].indices);
+	if (!Utils::ParseOBJ("resources/tuktuk.obj", m_pTukTukMesh.vertices, m_pTukTukMesh.indices))
+		std::cout << "Model failed to load!" << std::endl;
+
+	m_pTukTukMesh.primitiveTopology = PrimitiveTopology::TriangleList;
+
+	meshes_world.push_back(m_pTukTukMesh);
+
+	m_pTexture = Texture::LoadFromFile("resources/tuktuk.png");
 }
 
 Renderer::~Renderer()
@@ -64,50 +70,50 @@ void Renderer::Render()
 		{ { 3.f, -3.f, -2.f }, { 1, 1, 1 } },
 	};*/
 	//Define Mesh
-	std::vector<Mesh> meshes_world
-	{
-		Mesh
-		{
-			{
-				Vertex{ { -3.f, 3.f, -2.f, 1 }, { colors::White }, { 0.f, 0.f } },
-					Vertex{ { 0.f, 3.f, -2.f, 1 } , {colors::White}, {.5f, .0f} },
-					Vertex{ { 3.f, 3.f, -2.f, 1 } , {colors::White}, {1.f, 0.f} },
-					Vertex{ { -3.f, 0.f, -2.f, 1 }, {colors::White}, {0.f, .5f} },
-					Vertex{ { 0.f, 0.f, -2.f, 1 } , {colors::White}, {.5f, .5f} },
-					Vertex{ { 3.f, 0.f, -2.f, 1 } , {colors::White}, {1.f, .5f} },
-					Vertex{ { -3.f, -3.f, -2.f, 1 } , {colors::White}, {.0f, 1.f} },
-					Vertex{ { 0.f, -3.f, -2.f, 1 }, {colors::White}, {.5f, 1.f} },
-					Vertex{ { 3.f, -3.f, -2.f, 1 }, {colors::White}, {1.f, 1.f} }
-			},
-			{
-			3, 0, 4, 1, 5, 2,
-			2, 6,
-			6, 3, 7, 4, 8, 5,
-			},
-			PrimitiveTopology::TriangleStrip
-		},
+	//std::vector<Mesh> meshes_world
+	//{
+	//	Mesh
+	//	{
+	//		{
+	//			Vertex{ { -3.f, 3.f, -2.f }, { colors::White }, { 0.f, 0.f } },
+	//				Vertex{ { 0.f, 3.f, -2.f } , {colors::White}, {.5f, .0f} },
+	//				Vertex{ { 3.f, 3.f, -2.f } , {colors::White}, {1.f, 0.f} },
+	//				Vertex{ { -3.f, 0.f, -2.f }, {colors::White}, {0.f, .5f} },
+	//				Vertex{ { 0.f, 0.f, -2.f } , {colors::White}, {.5f, .5f} },
+	//				Vertex{ { 3.f, 0.f, -2.f } , {colors::White}, {1.f, .5f} },
+	//				Vertex{ { -3.f, -3.f, -2.f } , {colors::White}, {.0f, 1.f} },
+	//				Vertex{ { 0.f, -3.f, -2.f }, {colors::White}, {.5f, 1.f} },
+	//				Vertex{ { 3.f, -3.f, -2.f }, {colors::White}, {1.f, 1.f} }
+	//		},
+	//		{
+	//		3, 0, 4, 1, 5, 2,
+	//		2, 6,
+	//		6, 3, 7, 4, 8, 5,
+	//		},
+	//		PrimitiveTopology::TriangleStrip
+	//	},
 
-		/*Mesh
-		{
-			{
-			Vertex{ { -3.f, 3.f, -2.f } },
-			Vertex{ { 0.f, 3.f, -2.f } },
-			Vertex{ { 3.f, 3.f, -2.f } },
-			Vertex{ { -3.f, 0.f, -2.f } },
-			Vertex{ { 0.f, 0.f, -2.f } },
-			Vertex{ { 3.f, 0.f, -2.f } },
-			Vertex{ { -3.f, -3.f, -2.f } },
-			Vertex{ { 0.f, -3.f, -2.f } },
-			Vertex{ { 3.f, -3.f, -2.f } }
-		},
-			{
-			3, 0, 1,	1, 4, 3,	 4, 1, 2,
-			2, 5, 4,	6, 3, 4,	 4, 7, 6,
-			7, 4, 5,	5, 8, 7
-		},
-		PrimitiveTopology::TriangleList
-		}*/
-	};
+	//	/*Mesh
+	//	{
+	//		{
+	//		Vertex{ { -3.f, 3.f, -2.f } },
+	//		Vertex{ { 0.f, 3.f, -2.f } },
+	//		Vertex{ { 3.f, 3.f, -2.f } },
+	//		Vertex{ { -3.f, 0.f, -2.f } },
+	//		Vertex{ { 0.f, 0.f, -2.f } },
+	//		Vertex{ { 3.f, 0.f, -2.f } },
+	//		Vertex{ { -3.f, -3.f, -2.f } },
+	//		Vertex{ { 0.f, -3.f, -2.f } },
+	//		Vertex{ { 3.f, -3.f, -2.f } }
+	//	},
+	//		{
+	//		3, 0, 1,	1, 4, 3,	 4, 1, 2,
+	//		2, 5, 4,	6, 3, 4,	 4, 7, 6,
+	//		7, 4, 5,	5, 8, 7
+	//	},
+	//	PrimitiveTopology::TriangleList
+	//	}*/
+	//};
 
 	VertexTransformationFunction(meshes_world);
 
@@ -259,6 +265,8 @@ void Renderer::Render()
 						case RenderingState::DepthBuffer:
 							float remappedDepth = Remap(depth, 0.f, 1.f, 0.1f, .8f);
 							finalColor = { remappedDepth, remappedDepth, remappedDepth };
+							finalColor.MaxToOne();
+							break;
 						}
 
 						m_pBackBufferPixels[px + (py * m_Width)] = SDL_MapRGB(m_pBackBuffer->format,
@@ -292,7 +300,12 @@ void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 		//Todo > W1 Projection Stage
 		for (uint64_t i{}; i < m.vertices.size(); ++i)
 		{
-			m.vertices_out[i].position = worldViewProjection.TransformPoint(m.vertices[i].position);
+			Vector4 vertexIn{ m.vertices[i].position.x,
+			m.vertices[i].position.y,
+			m.vertices[i].position.z,
+			1 };
+
+			m.vertices_out[i].position = worldViewProjection.TransformPoint(vertexIn);
 			m.vertices_out[i].color = m.vertices[i].color;
 
 			//aspect ratio

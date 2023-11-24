@@ -4,7 +4,7 @@
 #include "Maths.h"
 #include "DataTypes.h"
 
-#define DISABLE_OBJ
+//#define DISABLE_OBJ
 
 namespace dae
 {
@@ -31,7 +31,9 @@ namespace dae
 			std::vector<Vector3> normals{};
 			std::vector<Vector2> UVs{};
 
+			if(!vertices.empty())
 			vertices.clear();
+			if(!indices.empty())
 			indices.clear();
 
 			std::string sCommand;
