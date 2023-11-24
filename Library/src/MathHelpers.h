@@ -57,4 +57,14 @@ namespace dae
 		if (v > 1.f) return 1.f;
 		return v;
 	}
+
+	inline float Remap(const float value, const float min1, const float max1, const float min2, const float max2)
+	{
+		float result = min2 + (max2 - min2) * ((value - min1) / (max2 - min1));
+
+		if (result != result)
+			return 0;
+
+		return result;
+	}
 }

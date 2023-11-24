@@ -6,7 +6,7 @@ namespace dae
 {
 	struct Vertex
 	{
-		Vector3 position{};
+		Vector4 position{};
 		ColorRGB color{colors::White};
 		Vector2 uv{}; //W2
 		//Vector3 normal{}; //W4
@@ -16,7 +16,7 @@ namespace dae
 
 	struct Vertex_Out
 	{
-		Vector3 position{};
+		Vector4 position{};
 		ColorRGB color{ colors::White };
 		Vector2 uv{};
 		//Vector3 normal{};

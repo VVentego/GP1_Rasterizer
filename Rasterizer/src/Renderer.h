@@ -36,6 +36,7 @@ namespace dae
 
 		void NDCToScreenSpace(const std::vector <Vertex_Out>& vertices_in, std::vector<Vector2>& screenSpace_out) const;
 
+		void ChangeRenderingMode();
 		
 	private:
 		SDL_Window* m_pWindow{};
@@ -52,5 +53,14 @@ namespace dae
 		int m_Width{};
 		int m_Height{};
 		float m_AspectRatio{};
+
+		enum RenderingState
+		{
+			Color,
+			DepthBuffer
+		};
+
+		RenderingState m_RenderingMode{ Color };
+
 	};
 }

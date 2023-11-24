@@ -145,15 +145,23 @@ namespace dae {
 	Matrix Matrix::CreateLookAtLH(const Vector3& origin, const Vector3& forward, const Vector3& up)
 	{
 		//TODO W1
-		
-		return {};
+		Vector3 rightNotNormalized = Vector3::Cross(Vector3::UnitY, forward);
+		Vector3 right = rightNotNormalized.Normalized();
+
+		return { right, up, forward, origin };
 	}
 
 	Matrix Matrix::CreatePerspectiveFovLH(float fov, float aspect, float zn, float zf)
 	{
 		//TODO W3
-
-		return {};
+		Matrix projectionMatrix
+		{
+			{ 1.f / (aspect * fov), 0, 0, 0 },
+			{ 0, 1.f / fov, 0, 0 },
+			{ 0, 0, zf / (zf - zn), 1 },
+			{ 0, 0, -(zf * zn) / (zf - zn), 0 }
+		};
+		return projectionMatrix;
 	}
 
 	Vector3 Matrix::GetAxisX() const
