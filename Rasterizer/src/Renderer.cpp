@@ -8,6 +8,8 @@
 #include "Texture.h"
 #include "Utils.h"
 #include <iostream>
+#include "BRDFs.h"
+
 using namespace dae;
 
 Renderer::Renderer(SDL_Window* pWindow) :
@@ -27,14 +29,14 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	//Initialize Camera
 	m_Camera.Initialize(60.f, { .0f,.0f,-10.f }, m_AspectRatio);
 
-	if (!Utils::ParseOBJ("resources/tuktuk.obj", m_pTukTukMesh.vertices, m_pTukTukMesh.indices))
+	if (!Utils::ParseOBJ("resources/vehicle.obj", m_pVehicleMesh.vertices, m_pVehicleMesh.indices))
 		std::cout << "Model failed to load!" << std::endl;
 
-	m_pTukTukMesh.primitiveTopology = PrimitiveTopology::TriangleList;
+	m_pVehicleMesh.primitiveTopology = PrimitiveTopology::TriangleList;
 
-	meshes_world.push_back(m_pTukTukMesh);
+	meshes_world.push_back(m_pVehicleMesh);
 
-	m_pTexture = Texture::LoadFromFile("resources/tuktuk.png");
+	m_pTexture = Texture::LoadFromFile("resources/vehicle_diffuse.png");
 }
 
 Renderer::~Renderer()
@@ -48,73 +50,18 @@ Renderer::~Renderer()
 void Renderer::Update(Timer* pTimer)
 {
 	m_Camera.Update(pTimer);
+
+	const auto yawAngle = (cos(pTimer->GetTotal()) + 1.f) / 1.f * PI_2;
+	Matrix rotationTransform = Matrix::CreateRotationY(yawAngle);
+	Matrix scaleTransform = Matrix::CreateScale({ 1.f, 1.f, 1.f });
+	Matrix translationTransform = Matrix::CreateTranslation({ 0.f, 0.f, 50.f });
+
+	meshes_world[0].worldMatrix = { scaleTransform * rotationTransform * translationTransform };
 }
 
 void Renderer::Render()
 {
 	//@START
-
-	/*define triangle - vertices in NDC space
-	const std::vector<Vertex> vertices_world
-	{
-		{ { -3.f, 3.f, -2.f }, { 1, 1, 1 } },
-		{ { 0.f, 3.f, -2.f }, { 1, 1, 1 } },
-		{ { 3.f, 3.f, -2.f }, { 1, 1, 1 } },
-
-		{ { -3.f, 0.f, -2.f }, { 1, 1, 1 } },
-		{ { 0.f, 0.f, -2.f }, { 1, 1, 1 } },
-		{ { 3.f, 0.f, -2.f }, { 1, 1, 1 } },
-
-		{ { -3.f, -3.f, -2.f }, { 1, 1, 1 } },
-		{ { 0.f, -3.f, -2.f }, { 1, 1, 1 } },
-		{ { 3.f, -3.f, -2.f }, { 1, 1, 1 } },
-	};*/
-	//Define Mesh
-	//std::vector<Mesh> meshes_world
-	//{
-	//	Mesh
-	//	{
-	//		{
-	//			Vertex{ { -3.f, 3.f, -2.f }, { colors::White }, { 0.f, 0.f } },
-	//				Vertex{ { 0.f, 3.f, -2.f } , {colors::White}, {.5f, .0f} },
-	//				Vertex{ { 3.f, 3.f, -2.f } , {colors::White}, {1.f, 0.f} },
-	//				Vertex{ { -3.f, 0.f, -2.f }, {colors::White}, {0.f, .5f} },
-	//				Vertex{ { 0.f, 0.f, -2.f } , {colors::White}, {.5f, .5f} },
-	//				Vertex{ { 3.f, 0.f, -2.f } , {colors::White}, {1.f, .5f} },
-	//				Vertex{ { -3.f, -3.f, -2.f } , {colors::White}, {.0f, 1.f} },
-	//				Vertex{ { 0.f, -3.f, -2.f }, {colors::White}, {.5f, 1.f} },
-	//				Vertex{ { 3.f, -3.f, -2.f }, {colors::White}, {1.f, 1.f} }
-	//		},
-	//		{
-	//		3, 0, 4, 1, 5, 2,
-	//		2, 6,
-	//		6, 3, 7, 4, 8, 5,
-	//		},
-	//		PrimitiveTopology::TriangleStrip
-	//	},
-
-	//	/*Mesh
-	//	{
-	//		{
-	//		Vertex{ { -3.f, 3.f, -2.f } },
-	//		Vertex{ { 0.f, 3.f, -2.f } },
-	//		Vertex{ { 3.f, 3.f, -2.f } },
-	//		Vertex{ { -3.f, 0.f, -2.f } },
-	//		Vertex{ { 0.f, 0.f, -2.f } },
-	//		Vertex{ { 3.f, 0.f, -2.f } },
-	//		Vertex{ { -3.f, -3.f, -2.f } },
-	//		Vertex{ { 0.f, -3.f, -2.f } },
-	//		Vertex{ { 3.f, -3.f, -2.f } }
-	//	},
-	//		{
-	//		3, 0, 1,	1, 4, 3,	 4, 1, 2,
-	//		2, 5, 4,	6, 3, 4,	 4, 7, 6,
-	//		7, 4, 5,	5, 8, 7
-	//	},
-	//	PrimitiveTopology::TriangleList
-	//	}*/
-	//};
-
 	VertexTransformationFunction(meshes_world);
 
 	SDL_FillRect(m_pBackBuffer, NULL, 6579300);
@@ -170,10 +117,10 @@ void Renderer::Render()
 
 			//if triangles are outside bounding boxes don't check them
 			//Boundingbox
-			int leftBound{ int(std::min(std::min(v0.x, v1.x), v2.x)) };
-			int rightBound{ int(std::max(std::max(v0.x, v1.x), v2.x)) };
-			int topBound{ int(std::min(std::min(v0.y, v1.y), v2.y)) };
-			int bottomBound{ int(std::max(std::max(v0.y, v1.y), v2.y)) };
+			int leftBound{ int(std::min(std::min(v0.x, v1.x), v2.x)) - 1 };
+			int rightBound{ int(std::max(std::max(v0.x, v1.x), v2.x)) + 1};
+			int topBound{ int(std::min(std::min(v0.y, v1.y), v2.y)) - 1};
+			int bottomBound{ int(std::max(std::max(v0.y, v1.y), v2.y)) + 1};
 
 			leftBound = std::clamp(leftBound, 0, m_Width - 1);
 			rightBound = std::clamp(rightBound, 0, m_Width - 1);
@@ -258,12 +205,13 @@ void Renderer::Render()
 						{
 						case RenderingState::Color:
 							finalColor = m_pTexture->Sample(interpolatedUV);
+							//finalColor += PixelShading(meshes_world[t].vertices_out[i0]);
 
 							//Update Color in Buffer
 							finalColor.MaxToOne();
 							break;
 						case RenderingState::DepthBuffer:
-							float remappedDepth = Remap(depth, 0.f, 1.f, 0.1f, .8f);
+							float remappedDepth = Remap(depth, .8f, 1.f, 0.f, 1.f);
 							finalColor = { remappedDepth, remappedDepth, remappedDepth };
 							finalColor.MaxToOne();
 							break;
@@ -284,6 +232,17 @@ void Renderer::Render()
 	SDL_UnlockSurface(m_pBackBuffer);
 	SDL_BlitSurface(m_pBackBuffer, 0, m_pFrontBuffer, 0);
 	SDL_UpdateWindowSurface(m_pWindow);
+}
+
+ColorRGB dae::Renderer::PixelShading(const Vertex_Out& v)
+{
+	const Vector3 directionalLight{ .557f, -.557f, .557f };
+	const Vector3 lightDirection = directionalLight * FLT_MAX - v.position;
+	const float lightIntensity{ .7f };
+
+	float lambertCosLaw = Vector3::Dot(v.normal, lightDirection.Normalized());
+
+	return {};
 }
 
 void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
@@ -311,6 +270,10 @@ void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 			//aspect ratio
 			//m.vertices_out[i].position.x /= m_AspectRatio * m_Camera.fov;
 			//m.vertices_out[i].position.y /= m_Camera.fov;
+
+			//normals transformation
+			m.vertices_out[i].normal = m.worldMatrix.TransformVector(m.vertices[i].normal);
+			m.vertices_out[i].normal = m.vertices_out[i].normal.Normalized();
 
 			//perspective divide
 			if (m.vertices_out[i].position.w != 0)

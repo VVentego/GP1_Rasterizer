@@ -15,6 +15,7 @@ namespace dae
 	struct Vertex;
 	class Timer;
 	class Scene;
+	class BRDFs;
 
 	class Renderer final
 	{
@@ -29,6 +30,7 @@ namespace dae
 
 		void Update(Timer* pTimer);
 		void Render();
+		ColorRGB PixelShading(const Vertex_Out& v);
 
 		bool SaveBufferToImage() const;
 
@@ -44,7 +46,7 @@ namespace dae
 		SDL_Surface* m_pFrontBuffer{ nullptr };
 		SDL_Surface* m_pBackBuffer{ nullptr };
 		uint32_t* m_pBackBufferPixels{};
-		Mesh m_pTukTukMesh{};
+		Mesh m_pVehicleMesh{};
 		Texture* m_pTexture{ nullptr };
 
 		std::vector<Mesh> meshes_world{};

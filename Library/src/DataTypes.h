@@ -39,4 +39,22 @@ namespace dae
 		std::vector<Vertex_Out> vertices_out{};
 		Matrix worldMatrix{};
 	};
+
+#pragma region LIGHT
+	enum class LightType
+	{
+		Point,
+		Directional
+	};
+
+	struct Light
+	{
+		Vector3 origin{};
+		Vector3 direction{};
+		ColorRGB color{};
+		float intensity{};
+
+		LightType type{};
+	};
+#pragma endregion
 }
