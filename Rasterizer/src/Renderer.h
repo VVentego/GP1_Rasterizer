@@ -30,7 +30,7 @@ namespace dae
 
 		void Update(Timer* pTimer);
 		void Render();
-		ColorRGB PixelShading(const Vertex_Out& v);
+		ColorRGB PixelShading(const Mesh& mesh, const int index, const Vector2& interpolatedUV);
 
 		bool SaveBufferToImage() const;
 
@@ -39,7 +39,8 @@ namespace dae
 		void NDCToScreenSpace(const std::vector <Vertex_Out>& vertices_in, std::vector<Vector2>& screenSpace_out) const;
 
 		void ChangeRenderingMode();
-		
+		void SetRotation() { m_DoRotate = !m_DoRotate; }
+		void ToggleNormalMaps();
 	private:
 		SDL_Window* m_pWindow{};
 
@@ -47,7 +48,10 @@ namespace dae
 		SDL_Surface* m_pBackBuffer{ nullptr };
 		uint32_t* m_pBackBufferPixels{};
 		Mesh m_pVehicleMesh{};
-		Texture* m_pTexture{ nullptr };
+		Texture* m_pVehicleDiffuse{ nullptr };
+		Texture* m_pVehicleGloss{ nullptr };
+		Texture* m_pVehicleNormal{ nullptr };
+		Texture* m_pVehicleSpecular{ nullptr };
 
 		std::vector<Mesh> meshes_world{};
 
@@ -61,11 +65,18 @@ namespace dae
 
 		enum RenderingState
 		{
-			Color,
-			DepthBuffer
+			Combined,
+			ObservedArea,
+			Specular,
+			Diffuse
 		};
 
-		RenderingState m_RenderingMode{ Color };
+		bool m_DoRotate{ true };
+		bool m_UseNormalMaps{ true };
+		RenderingState m_RenderingMode{ Combined };
+		int m_RenderingModeInt{};
 
+		ColorRGB GetRadiance(const Light& light, const Vector3& target);
 	};
 }
+

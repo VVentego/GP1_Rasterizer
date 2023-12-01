@@ -73,6 +73,12 @@ int main(int argc, char* args[])
 				case SDL_SCANCODE_F4:
 					pRenderer->ChangeRenderingMode();
 					break;
+				case SDL_SCANCODE_F5:
+					pRenderer->SetRotation();
+					break;
+				case SDL_SCANCODE_F6:
+					pRenderer->ToggleNormalMaps();
+					break;
 				}
 			}
 		}

@@ -39,16 +39,20 @@ namespace dae
 		const float u{ std::ranges::clamp(uv.x, .0f, 1.f) };
 		const float v{ std::ranges::clamp(uv.y, .0f, 1.f) };
 
-		const int texCoordX = static_cast<int>(m_pSurface->w * u + .5f);
-		const int texCoordY = static_cast<int>(m_pSurface->h * v + .5f);
+		const int texCoordX{ static_cast<int>(m_pSurface->w * u + .5f) };
+		const int texCoordY{ static_cast<int>(m_pSurface->h * v + .5f) };
 
 		const int pixelIndex{ texCoordY * m_pSurface->w + texCoordX};
 
-		SDL_Colour colour{ 0, 0, 0, SDL_ALPHA_OPAQUE };
+		Uint8 r{};
+		Uint8 g{};
+		Uint8 b{};
 
-		SDL_GetRGB(m_pSurfacePixels[pixelIndex], m_pSurface->format, &colour.r, &colour.g, &colour.b);
+		SDL_GetRGB(m_pSurfacePixels[pixelIndex], m_pSurface->format, &r, &g, &b);
 
-		float red{ static_cast<float>(colour.r) }, green{ static_cast<float>(colour.g) }, blue{ static_cast<float>(colour.b) };
+		float red{ static_cast<float>(r) };
+		float green{ static_cast<float>(g) };
+		float blue{ static_cast<float>(b) };
 
 		red /= 255.f;
 		green /= 255.f;

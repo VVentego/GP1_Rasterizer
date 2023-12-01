@@ -1,6 +1,7 @@
 #pragma once
 #include "Maths.h"
 #include "vector"
+#include "Texture.h"
 
 namespace dae
 {
@@ -37,6 +38,10 @@ namespace dae
 		PrimitiveTopology primitiveTopology{ PrimitiveTopology::TriangleStrip };
 
 		std::vector<Vertex_Out> vertices_out{};
+		Texture* diffuse_texture{ nullptr };
+		Texture* normal_map{ nullptr };
+		Texture* glossiness_map{ nullptr };
+		Texture* specular_map{ nullptr };
 		Matrix worldMatrix{};
 	};
 
