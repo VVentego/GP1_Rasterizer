@@ -27,7 +27,7 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	m_pDepthBufferPixels = new float[m_Width * m_Height];
 
 	//Initialize Camera
-	m_Camera.Initialize(60.f, { .0f,.0f,-10.f }, m_AspectRatio);
+	m_Camera.Initialize(45.f, { .0f,.0f,-10.f }, m_AspectRatio);
 
 	if (!Utils::ParseOBJ("resources/vehicle.obj", m_pVehicleMesh.vertices, m_pVehicleMesh.indices))
 		std::cout << "Model failed to load!" << std::endl;
@@ -194,13 +194,13 @@ void Renderer::Render()
 					//Interpolated w values
 					float wCoord0 = w0 / v0W;
 					float wCoord1 = w1 / v1W;
-					float wCoord3 = w2 / v2W;
+					float wCoord2 = w2 / v2W;
 
 					//Final depth value
 					float depth = 1.f / (z0 + z1 + z2);
 
 					//Final w value
-					float finalW = 1.f / (wCoord0 + wCoord1 + wCoord3);
+					float finalW = 1.f / (wCoord0 + wCoord1 + wCoord2);
 
 					const int pixelIndex{ py * m_Width + px };
 					if (depth < m_pDepthBufferPixels[pixelIndex])
@@ -242,14 +242,14 @@ ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Ve
 {
 	Light directionalLight{ };
 	directionalLight.direction = { .557f, -.557f, .557f };
-	directionalLight.intensity = 7.f;
+	directionalLight.intensity = 2.f;
 	directionalLight.color = colors::White;
 
 	Vector3 normal{ mesh.vertices_out[index].normal };
 
 	float lambertCosLaw{};
 
-	if (m_UseNormalMaps)
+	/*if (m_UseNormalMaps)
 	{
 		
 		const Vector3& tangent{ mesh.vertices_out[index].tangent };
@@ -261,33 +261,35 @@ ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Ve
 		const Vector3& normalMapValue{ normalMapRawColor.r, normalMapRawColor.g, normalMapRawColor.b };
 
 		normal = tangentSpaceAxis.TransformVector(normalMapValue);
-	}
+	}*/
 
 	lambertCosLaw = Vector3::Dot(normal, -directionalLight.direction.Normalized());
 
-	if (lambertCosLaw < 0) return {};
+	//if (lambertCosLaw < 0) return {};
 
 	ColorRGB light = GetRadiance(directionalLight, mesh.vertices_out[index].position);
 
 	ColorRGB result {};
-	
+	result = mesh.diffuse_texture->Sample(interpolatedUV);
+	return result;
+
 	switch (m_RenderingMode)
 	{
 	case RenderingState::Combined:
-		result = dae::BRDF::Lambert(1.f, mesh.diffuse_texture->Sample(interpolatedUV)) +
-			dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV).r, mesh.glossiness_map->Sample(interpolatedUV).r, directionalLight.direction.Normalized(), -m_Camera.forward, normal);
-		return ColorRGB { result * light * lambertCosLaw };
+		result = dae::BRDF::Lambert(7.f, mesh.diffuse_texture->Sample(interpolatedUV)) +
+			dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), directionalLight.direction.Normalized(), -m_Camera.forward, normal);
+		return ColorRGB { result * lambertCosLaw };
 		break;
 	case RenderingState::ObservedArea:
 		return ColorRGB { lambertCosLaw, lambertCosLaw, lambertCosLaw };
 		break;
 	case RenderingState::Specular:
-		result = dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV).r, mesh.glossiness_map->Sample(interpolatedUV).r, directionalLight.direction.Normalized(), -m_Camera.forward, normal)
-			* light * lambertCosLaw;
+		result = dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), directionalLight.direction.Normalized(), -m_Camera.forward, normal)
+			* lambertCosLaw;
 		return result;
 		break;
 	case RenderingState::Diffuse:
-		result = dae::BRDF::Lambert(1.f, mesh.diffuse_texture->Sample(interpolatedUV)) * light * lambertCosLaw;
+		result = dae::BRDF::Lambert(7.f, mesh.diffuse_texture->Sample(interpolatedUV)) * lambertCosLaw;
 		return result;
 		break;
 	}
@@ -314,10 +316,6 @@ void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 
 			m.vertices_out[i].position = worldViewProjection.TransformPoint(vertexIn);
 			m.vertices_out[i].color = m.vertices[i].color;
-
-			//aspect ratio
-			//m.vertices_out[i].position.x /= m_AspectRatio * m_Camera.fov;
-			//m.vertices_out[i].position.y /= m_Camera.fov;
 
 			//normals transformation
 			m.vertices_out[i].normal = m.worldMatrix.TransformVector(m.vertices[i].normal);

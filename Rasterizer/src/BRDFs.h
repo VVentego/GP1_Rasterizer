@@ -39,15 +39,17 @@ namespace dae
 		 * \param n Normal of the Surface
 		 * \return Phong Specular Color
 		 */
-		static ColorRGB Phong(float ks, float exp, const Vector3& l, const Vector3& v, const Vector3& n)
+		static ColorRGB Phong(const ColorRGB& ks, const ColorRGB& exp, const Vector3& l, const Vector3& v, const Vector3& n)
 		{
 			//todo: W3
 
 			const Vector3 reflect{ l - (2.f * Vector3::Dot(n, l)) * n };
 			float cosA{ Vector3::Dot(reflect, -v) };
 			cosA = std::max(0.f, cosA);
+			float exponent = (exp.r + exp.g + exp.g) / 3.f;
 
-			return { ks * pow(cosA,exp) };
+
+			return { ks * pow(cosA, exponent) };
 		}
 
 		/**

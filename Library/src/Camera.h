@@ -26,7 +26,7 @@ namespace dae
 		float newFov{};
 		float aspectRatio{};
 		float newAspectRatio{};
-		const float farClippingDistance{ 1000.f };
+		const float farClippingDistance{ 100.f };
 		const float nearClippingDistance{ 1.f };
 
 		Vector3 forward{Vector3::UnitZ};
