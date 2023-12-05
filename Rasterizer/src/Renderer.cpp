@@ -27,7 +27,7 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	m_pDepthBufferPixels = new float[m_Width * m_Height];
 
 	//Initialize Camera
-	m_Camera.Initialize(45.f, { .0f,.0f,-10.f }, m_AspectRatio);
+	m_Camera.Initialize(45.f, { .0f,.0f,-64.f }, m_AspectRatio);
 
 	if (!Utils::ParseOBJ("resources/vehicle.obj", m_pVehicleMesh.vertices, m_pVehicleMesh.indices))
 		std::cout << "Model failed to load!" << std::endl;
@@ -66,7 +66,7 @@ void Renderer::Update(Timer* pTimer)
 
 	if(m_DoRotate)
 	{
-		const auto yawAngle = (cos(pTimer->GetTotal()) + 1.f) / 1.f * PI_2;
+		const auto yawAngle = (cos(pTimer->GetTotal()) + 1.f) / 2.f * PI_2;
 		Matrix rotationTransform = Matrix::CreateRotationY(yawAngle);
 		Matrix scaleTransform = Matrix::CreateScale({ 1.f, 1.f, 1.f });
 		Matrix translationTransform = Matrix::CreateTranslation({ 0.f, 0.f, 50.f });
@@ -203,6 +203,9 @@ void Renderer::Render()
 					float finalW = 1.f / (wCoord0 + wCoord1 + wCoord2);
 
 					const int pixelIndex{ py * m_Width + px };
+
+					if (depth < 0 || depth > 1) continue;
+
 					if (depth < m_pDepthBufferPixels[pixelIndex])
 					{
 						m_pDepthBufferPixels[pixelIndex] = depth;
@@ -211,13 +214,37 @@ void Renderer::Render()
 						const Vector2& vertexUv1{ meshes_world[t].vertices_out[meshes_world[t].indices[i1]].uv };
 						const Vector2& vertexUv2{ meshes_world[t].vertices_out[meshes_world[t].indices[i2]].uv };
 
-						Vector2 uV1 = ((vertexUv0 / v0W) * w0);
-						Vector2 uV2 = ((vertexUv1 / v1W) * w1);
-						Vector2 uV3 = ((vertexUv2 / v2W) * w2);
+						const Vector2& uV1 = ((vertexUv0 * w0) / v0W);
+						const Vector2& uV2 = ((vertexUv1 * w1) / v1W);
+						const Vector2& uV3 = ((vertexUv2 * w2) / v2W);
 
-						Vector2 interpolatedUV = (uV1 + uV2 + uV3) * finalW;
+						const Vector2& interpolatedUV = (uV1 + uV2 + uV3) * finalW;
+						
+						const Vector3& interpolatedNormal
+						{
+							(((meshes_world[t].vertices_out[meshes_world[t].indices[i0]].normal * w0) / v0W) +
+							((meshes_world[t].vertices_out[meshes_world[t].indices[i1]].normal * w1) / v1W) +
+							((meshes_world[t].vertices_out[meshes_world[t].indices[i2]].normal * w2) / v2W)) *
+							finalW
+						};
+						const Vector3& interpolatedTangent
+						{
+							(((meshes_world[t].vertices_out[meshes_world[t].indices[i0]].tangent * w0) / v0W) +
+							((meshes_world[t].vertices_out[meshes_world[t].indices[i1]].tangent * w1) / v1W) +
+							((meshes_world[t].vertices_out[meshes_world[t].indices[i2]].tangent * w2) / v2W)) *
+							finalW
+						};
+						const Vector3& interpolatedViewDirection
+						{
+							(((meshes_world[t].vertices_out[meshes_world[t].indices[i0]].viewDirection * w0) / v0W) +
+							((meshes_world[t].vertices_out[meshes_world[t].indices[i1]].viewDirection * w1) / v1W) +
+							((meshes_world[t].vertices_out[meshes_world[t].indices[i2]].viewDirection * w2) / v2W)) *
+							finalW
+						};
 
-						finalColor = PixelShading(meshes_world[t], i0, interpolatedUV);
+						finalColor = PixelShading(meshes_world[t], i0, interpolatedUV, 
+							interpolatedNormal.Normalized(), interpolatedTangent.Normalized(), interpolatedViewDirection.Normalized());
+
 						//Update Color in Buffer
 						finalColor.MaxToOne();
 
@@ -238,21 +265,19 @@ void Renderer::Render()
 	SDL_UpdateWindowSurface(m_pWindow);
 }
 
-ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Vector2& interpolatedUV)
+ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Vector2& interpolatedUV, const Vector3& interpolatedNormal, const Vector3& interpolatedTangent, const Vector3& interpolatedViewDirection)
 {
 	Light directionalLight{ };
 	directionalLight.direction = { .557f, -.557f, .557f };
-	directionalLight.intensity = 2.f;
-	directionalLight.color = colors::White;
 
-	Vector3 normal{ mesh.vertices_out[index].normal };
+	Vector3 normal{ interpolatedNormal };
 
 	float lambertCosLaw{};
+	
 
-	/*if (m_UseNormalMaps)
+	if (m_UseNormalMaps)
 	{
-		
-		const Vector3& tangent{ mesh.vertices_out[index].tangent };
+		const Vector3& tangent{ interpolatedTangent };
 
 		const Vector3& binormal{ Vector3::Cross(normal, tangent) };
 		const Matrix& tangentSpaceAxis{ tangent, binormal, normal, Vector3::Zero };
@@ -261,36 +286,30 @@ ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Ve
 		const Vector3& normalMapValue{ normalMapRawColor.r, normalMapRawColor.g, normalMapRawColor.b };
 
 		normal = tangentSpaceAxis.TransformVector(normalMapValue);
-	}*/
+	}
 
 	lambertCosLaw = Vector3::Dot(normal, -directionalLight.direction.Normalized());
-
-	//if (lambertCosLaw < 0) return {};
-
-	ColorRGB light = GetRadiance(directionalLight, mesh.vertices_out[index].position);
+	lambertCosLaw = Clamp(lambertCosLaw, 0.f, 1.f);
 
 	ColorRGB result {};
-	result = mesh.diffuse_texture->Sample(interpolatedUV);
-	return result;
 
 	switch (m_RenderingMode)
 	{
 	case RenderingState::Combined:
 		result = dae::BRDF::Lambert(7.f, mesh.diffuse_texture->Sample(interpolatedUV)) +
-			dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), directionalLight.direction.Normalized(), -m_Camera.forward, normal);
+			dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), -directionalLight.direction.Normalized(), interpolatedViewDirection, normal);
 		return ColorRGB { result * lambertCosLaw };
 		break;
 	case RenderingState::ObservedArea:
 		return ColorRGB { lambertCosLaw, lambertCosLaw, lambertCosLaw };
 		break;
 	case RenderingState::Specular:
-		result = dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), directionalLight.direction.Normalized(), -m_Camera.forward, normal)
-			* lambertCosLaw;
-		return result;
+		result = dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), -directionalLight.direction.Normalized(), interpolatedViewDirection, normal);
+		return ColorRGB{ result * lambertCosLaw };
 		break;
 	case RenderingState::Diffuse:
-		result = dae::BRDF::Lambert(7.f, mesh.diffuse_texture->Sample(interpolatedUV)) * lambertCosLaw;
-		return result;
+		result = dae::BRDF::Lambert(7.f, mesh.diffuse_texture->Sample(interpolatedUV));
+		return ColorRGB{ result * lambertCosLaw };
 		break;
 	}
 }
@@ -326,15 +345,13 @@ void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 			m.vertices_out[i].tangent = m.vertices_out[i].tangent.Normalized();
 
 			//perspective divide
-			if (m.vertices_out[i].position.w != 0)
-			{
-				m.vertices_out[i].position.x /= m.vertices_out[i].position.w;
-				m.vertices_out[i].position.y /= m.vertices_out[i].position.w;
-				m.vertices_out[i].position.z /= m.vertices_out[i].position.w;
-				m.vertices_out[i].position.w = m.vertices_out[i].position.w;
-			}
+			m.vertices_out[i].position.x /= m.vertices_out[i].position.w;
+			m.vertices_out[i].position.y /= m.vertices_out[i].position.w;
+			m.vertices_out[i].position.z /= m.vertices_out[i].position.w;
+			m.vertices_out[i].position.w = m.vertices_out[i].position.w;
 
 			m.vertices_out[i].uv = m.vertices[i].uv;
+			m.vertices[i].viewDirection = m.vertices_out[i].viewDirection = m_Camera.forward;
 		}
 	}
 }

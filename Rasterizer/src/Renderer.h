@@ -30,7 +30,7 @@ namespace dae
 
 		void Update(Timer* pTimer);
 		void Render();
-		ColorRGB PixelShading(const Mesh& mesh, const int index, const Vector2& interpolatedUV);
+		ColorRGB PixelShading(const Mesh& mesh, const int index, const Vector2& interpolatedUV, const Vector3& interpolatedNormal, const Vector3& interpolatedTangent, const Vector3& interpolatedViewDirection);
 
 		bool SaveBufferToImage() const;
 
