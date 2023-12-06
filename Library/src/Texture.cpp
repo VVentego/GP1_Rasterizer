@@ -27,8 +27,13 @@ namespace dae
 		//Load SDL_Surface using IMG_LOAD
 		//Create & Return a new Texture Object (using SDL_Surface)
 		SDL_Surface* temp { IMG_Load(path.c_str()) };
+		SDL_Surface* optimisedSurface{ nullptr };
 
-		return new Texture(temp);
+		optimisedSurface = SDL_ConvertSurface(temp, temp->format, 0);
+
+		SDL_FreeSurface(temp);
+
+		return new Texture(optimisedSurface);
 	}
 
 	ColorRGB Texture::Sample(const Vector2& uv) const
@@ -58,6 +63,6 @@ namespace dae
 		green /= 255.f;
 		blue /= 255.f;
 
-		return { red, blue, green };
+		return ColorRGB{ red, green, blue };
 	}
 }

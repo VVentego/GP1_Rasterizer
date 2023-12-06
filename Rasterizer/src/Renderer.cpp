@@ -81,7 +81,8 @@ void Renderer::Render()
 	VertexTransformationFunction(meshes_world);
 
 	SDL_FillRect(m_pBackBuffer, NULL, 6579300);
-
+	SDL_LockSurface(m_pBackBuffer);
+	
 	std::fill_n(m_pDepthBufferPixels, m_Width * m_Height, FLT_MAX);
 
 	std::vector<std::vector<Vector2>> meshesScreenSpace{};
@@ -95,7 +96,6 @@ void Renderer::Render()
 		NDCToScreenSpace(meshes_world[i].vertices_out, meshesScreenSpace[i]);
 	}
 	//Lock BackBuffer
-	SDL_LockSurface(m_pBackBuffer);
 
 	ColorRGB finalColor{ };
 
@@ -282,7 +282,9 @@ ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Ve
 		const Vector3& binormal{ Vector3::Cross(normal, tangent) };
 		const Matrix& tangentSpaceAxis{ tangent, binormal, normal, Vector3::Zero };
 		
-		const ColorRGB& normalMapRawColor{ mesh.normal_map->Sample(interpolatedUV) };
+		ColorRGB normalMapRawColor{ mesh.normal_map->Sample(interpolatedUV) };
+		normalMapRawColor = 2.f * normalMapRawColor - colors::White;
+
 		const Vector3& normalMapValue{ normalMapRawColor.r, normalMapRawColor.g, normalMapRawColor.b };
 
 		normal = tangentSpaceAxis.TransformVector(normalMapValue);
@@ -291,7 +293,7 @@ ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Ve
 	lambertCosLaw = Vector3::Dot(normal, -directionalLight.direction.Normalized());
 	lambertCosLaw = Clamp(lambertCosLaw, 0.f, 1.f);
 
-	ColorRGB result {};
+	ColorRGB result{};
 
 	switch (m_RenderingMode)
 	{

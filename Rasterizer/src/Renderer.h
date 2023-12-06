@@ -47,6 +47,7 @@ namespace dae
 		SDL_Surface* m_pFrontBuffer{ nullptr };
 		SDL_Surface* m_pBackBuffer{ nullptr };
 		uint32_t* m_pBackBufferPixels{};
+
 		Mesh m_pVehicleMesh{};
 		Texture* m_pVehicleDiffuse{ nullptr };
 		Texture* m_pVehicleGloss{ nullptr };
