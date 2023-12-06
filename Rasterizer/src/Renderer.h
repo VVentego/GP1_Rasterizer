@@ -38,8 +38,9 @@ namespace dae
 
 		void NDCToScreenSpace(const std::vector <Vertex_Out>& vertices_in, std::vector<Vector2>& screenSpace_out) const;
 
+		void ToggleDepthBuffer();
 		void ChangeRenderingMode();
-		void SetRotation() { m_DoRotate = !m_DoRotate; }
+		void SetRotation();
 		void ToggleNormalMaps();
 	private:
 		SDL_Window* m_pWindow{};
@@ -76,6 +77,7 @@ namespace dae
 		bool m_UseNormalMaps{ true };
 		RenderingState m_RenderingMode{ Combined };
 		int m_RenderingModeInt{};
+		bool m_UseDepthBuffer{ false };
 
 		ColorRGB GetRadiance(const Light& light, const Vector3& target);
 	};

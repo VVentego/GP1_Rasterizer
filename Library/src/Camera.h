@@ -35,7 +35,7 @@ namespace dae
 
 		float totalPitch{};
 		float totalYaw{};
-		const float rotationStepSize{ .05f };
+		const float rotationStepSize{ .02f };
 		const float movementStepSize{ .5f };
 
 		Matrix invViewMatrix{};
@@ -91,19 +91,19 @@ namespace dae
 			//Keyboard Input
 			const uint8_t* pKeyboardState = SDL_GetKeyboardState(nullptr);
 
-			if (pKeyboardState[SDL_SCANCODE_A])
+			if (pKeyboardState[SDL_SCANCODE_A] or pKeyboardState[SDL_SCANCODE_LEFT])
 			{
 				origin -= right * (deltaTime + movementStepSize);
 			}
-			if (pKeyboardState[SDL_SCANCODE_D])
+			if (pKeyboardState[SDL_SCANCODE_D] or pKeyboardState[SDL_SCANCODE_RIGHT])
 			{
 				origin += right * (deltaTime + movementStepSize);
 			}
-			if (pKeyboardState[SDL_SCANCODE_W])
+			if (pKeyboardState[SDL_SCANCODE_W] or pKeyboardState[SDL_SCANCODE_UP])
 			{
 				origin += forward * (deltaTime + movementStepSize);
 			}
-			if (pKeyboardState[SDL_SCANCODE_S])
+			if (pKeyboardState[SDL_SCANCODE_S] or pKeyboardState[SDL_SCANCODE_DOWN])
 			{
 				origin -= forward * (deltaTime + movementStepSize);
 			}

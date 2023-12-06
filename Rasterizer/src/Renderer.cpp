@@ -98,6 +98,7 @@ void Renderer::Render()
 	//Lock BackBuffer
 
 	ColorRGB finalColor{ };
+	const ColorRGB& ambient{ .03f, .03f, .03f };
 
 	for (size_t t{}; t < meshesScreenSpace.size(); ++t)
 	{
@@ -219,7 +220,7 @@ void Renderer::Render()
 						const Vector2& uV3 = ((vertexUv2 * w2) / v2W);
 
 						const Vector2& interpolatedUV = (uV1 + uV2 + uV3) * finalW;
-						
+
 						const Vector3& interpolatedNormal
 						{
 							(((meshes_world[t].vertices_out[meshes_world[t].indices[i0]].normal * w0) / v0W) +
@@ -242,8 +243,11 @@ void Renderer::Render()
 							finalW
 						};
 
-						finalColor = PixelShading(meshes_world[t], i0, interpolatedUV, 
-							interpolatedNormal.Normalized(), interpolatedTangent.Normalized(), interpolatedViewDirection.Normalized());
+						finalColor = PixelShading(meshes_world[t], i0, interpolatedUV,
+							interpolatedNormal.Normalized(), interpolatedTangent.Normalized(), interpolatedViewDirection.Normalized()) + ambient;
+
+						depth = Remap(depth, .985f, 1.f, 0, 1);
+						if (m_UseDepthBuffer) finalColor = ColorRGB{ depth, depth, depth };
 
 						//Update Color in Buffer
 						finalColor.MaxToOne();
@@ -273,7 +277,7 @@ ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Ve
 	Vector3 normal{ interpolatedNormal };
 
 	float lambertCosLaw{};
-	
+	float shininess{ 25.f };
 
 	if (m_UseNormalMaps)
 	{
@@ -294,19 +298,18 @@ ColorRGB dae::Renderer::PixelShading(const Mesh& mesh, const int index, const Ve
 	lambertCosLaw = Clamp(lambertCosLaw, 0.f, 1.f);
 
 	ColorRGB result{};
-
 	switch (m_RenderingMode)
 	{
 	case RenderingState::Combined:
 		result = dae::BRDF::Lambert(7.f, mesh.diffuse_texture->Sample(interpolatedUV)) +
-			dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), -directionalLight.direction.Normalized(), interpolatedViewDirection, normal);
+			dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), shininess, -directionalLight.direction.Normalized(), interpolatedViewDirection, normal);
 		return ColorRGB { result * lambertCosLaw };
 		break;
 	case RenderingState::ObservedArea:
 		return ColorRGB { lambertCosLaw, lambertCosLaw, lambertCosLaw };
 		break;
 	case RenderingState::Specular:
-		result = dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), -directionalLight.direction.Normalized(), interpolatedViewDirection, normal);
+		result = dae::BRDF::Phong(mesh.specular_map->Sample(interpolatedUV), mesh.glossiness_map->Sample(interpolatedUV), shininess, -directionalLight.direction.Normalized(), interpolatedViewDirection, normal);
 		return ColorRGB{ result * lambertCosLaw };
 		break;
 	case RenderingState::Diffuse:
@@ -402,10 +405,34 @@ void dae::Renderer::ChangeRenderingMode()
 	}
 }
 
+void dae::Renderer::ToggleDepthBuffer()
+{
+	m_UseDepthBuffer = !m_UseDepthBuffer;
+	std::string status{};
+
+	(m_UseDepthBuffer) ? status = "true" : status = "false";
+
+	std::cout << "Depth Buffer toggled: " << status << std::endl;
+}
+
+void dae::Renderer::SetRotation() 
+{
+	m_DoRotate = !m_DoRotate; 
+	std::string status{};
+
+	(m_DoRotate) ? status = "true" : status = "false";
+
+	std::cout << "Rotation toggled: " << status << std::endl;
+}
+
 void dae::Renderer::ToggleNormalMaps()
 {
 	m_UseNormalMaps = !m_UseNormalMaps;
-	std::cout << "Normal map toggled." << std::endl;
+	std::string status{};
+
+	(m_UseNormalMaps) ? status = "true" : status = "false";
+
+	std::cout << "Normal map toggled: " << status << std::endl;
 }
 
 bool Renderer::SaveBufferToImage() const

@@ -71,13 +71,16 @@ int main(int argc, char* args[])
 						takeScreenshot = true;
 					break;
 				case SDL_SCANCODE_F4:
-					pRenderer->ChangeRenderingMode();
+					pRenderer->ToggleDepthBuffer();
 					break;
 				case SDL_SCANCODE_F5:
 					pRenderer->SetRotation();
 					break;
 				case SDL_SCANCODE_F6:
 					pRenderer->ToggleNormalMaps();
+					break;
+				case SDL_SCANCODE_F7:
+					pRenderer->ChangeRenderingMode();
 					break;
 				}
 			}
