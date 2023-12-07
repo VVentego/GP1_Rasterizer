@@ -46,8 +46,7 @@ namespace dae
 			const Vector3 reflect{ l - (2.f * Vector3::Dot(n, l)) * n };
 			float cosA{ Vector3::Dot(reflect, -v) };
 			cosA = std::max(0.f, cosA);
-			float exponent = (exp.r + exp.g + exp.g) * shininess;
-
+			float exponent = (exp.r + exp.g + exp.g) / 3.f * shininess;
 
 			return { ks * pow(cosA, exponent) };
 		}

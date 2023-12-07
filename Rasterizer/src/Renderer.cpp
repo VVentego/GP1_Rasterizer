@@ -27,16 +27,16 @@ Renderer::Renderer(SDL_Window* pWindow) :
 	m_pDepthBufferPixels = new float[m_Width * m_Height];
 
 	//Initialize Camera
-	m_Camera.Initialize(45.f, { .0f,.0f,-64.f }, m_AspectRatio);
+	m_Camera.Initialize(45.f, { .0f, 5.f, -64.f }, m_AspectRatio);
 
-	if (!Utils::ParseOBJ("resources/vehicle.obj", m_pVehicleMesh.vertices, m_pVehicleMesh.indices))
+	if (!Utils::ParseOBJ("../_resources/vehicle.obj", m_pVehicleMesh.vertices, m_pVehicleMesh.indices))
 		std::cout << "Model failed to load!" << std::endl;
 
 	m_pVehicleMesh.primitiveTopology = PrimitiveTopology::TriangleList;
-	m_pVehicleDiffuse = Texture::LoadFromFile("resources/vehicle_diffuse.png");
-	m_pVehicleGloss = Texture::LoadFromFile("resources/vehicle_gloss.png");
-	m_pVehicleNormal = Texture::LoadFromFile("resources/vehicle_normal.png");
-	m_pVehicleSpecular = Texture::LoadFromFile("resources/vehicle_specular.png");
+	m_pVehicleDiffuse = Texture::LoadFromFile("../_resources/vehicle_diffuse.png");
+	m_pVehicleGloss = Texture::LoadFromFile("../_resources/vehicle_gloss.png");
+	m_pVehicleNormal = Texture::LoadFromFile("../_resources/vehicle_normal.png");
+	m_pVehicleSpecular = Texture::LoadFromFile("../_resources/vehicle_specular.png");
 
 	m_pVehicleMesh.diffuse_texture = m_pVehicleDiffuse;
 	m_pVehicleMesh.glossiness_map = m_pVehicleGloss;
@@ -131,6 +131,15 @@ void Renderer::Render()
 			const Vector2& v0{ meshesScreenSpace[t][meshes_world[t].indices[i0]] };
 			const Vector2& v1{ meshesScreenSpace[t][meshes_world[t].indices[i1]] };
 			const Vector2& v2{ meshesScreenSpace[t][meshes_world[t].indices[i2]] };
+			
+			const Vector3& v0World{ meshes_world[t].vertices_out[meshes_world[t].indices[i0]].position };
+			const Vector3& v1World{ meshes_world[t].vertices_out[meshes_world[t].indices[i1]].position };
+			const Vector3& v2World{ meshes_world[t].vertices_out[meshes_world[t].indices[i2]].position };
+
+			//frustrum culling
+			if(v0World.x < -1 || v0World.x > 1 || v0World.y < -1 || v0World.y > 1) continue;
+			if(v1World.x < -1 || v1World.x > 1 || v1World.y < -1 || v1World.y > 1) continue;
+			if(v2World.x < -1 || v2World.x > 1 || v2World.y < -1 || v2World.y > 1) continue;
 
 			//if triangles are outside bounding boxes don't check them
 			//Boundingbox
@@ -246,7 +255,7 @@ void Renderer::Render()
 						finalColor = PixelShading(meshes_world[t], i0, interpolatedUV,
 							interpolatedNormal.Normalized(), interpolatedTangent.Normalized(), interpolatedViewDirection.Normalized()) + ambient;
 
-						depth = Remap(depth, .985f, 1.f, 0, 1);
+						depth = Remap(depth, .985f, 1.f, 0.f, 1.f);
 						if (m_UseDepthBuffer) finalColor = ColorRGB{ depth, depth, depth };
 
 						//Update Color in Buffer
@@ -356,7 +365,7 @@ void Renderer::VertexTransformationFunction(std::vector<Mesh>& mesh) const
 			m.vertices_out[i].position.w = m.vertices_out[i].position.w;
 
 			m.vertices_out[i].uv = m.vertices[i].uv;
-			m.vertices[i].viewDirection = m.vertices_out[i].viewDirection = m_Camera.forward;
+			m.vertices[i].viewDirection = m.vertices_out[i].viewDirection = m.vertices[i].position - m_Camera.origin;
 		}
 	}
 }
